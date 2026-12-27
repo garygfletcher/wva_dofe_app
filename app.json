@@ -20,11 +20,12 @@
       "backgroundColor": "#1c2643"
     },
     "ios": {
-      "runtimeVersion": "1.0.11-ios-keychain",
+      "runtimeVersion": "1.0.11-ios-card",
       "supportsTablet": false,
       "bundleIdentifier": "com.gary.fletcher.icon.The-Wartime-Vessels-Association",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSContactsUsageDescription": "Choose your own contact card to fill in your membership details.",
         "NSMicrophoneUsageDescription": "Record your course presentation or test your microphone when you choose to.",
         "NSCameraUsageDescription": "Record guardian verification or add a course evidence photo when you choose to."
       },
@@ -40,6 +41,7 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.wva.wva",
+      "blockedPermissions": ["android.permission.READ_CONTACTS", "android.permission.WRITE_CONTACTS"],
       "permissions": [
         "RECORD_AUDIO",
         "CAMERA"
