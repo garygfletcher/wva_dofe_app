@@ -70,7 +70,8 @@
           "iosUrlScheme": "com.googleusercontent.apps.745584339215-8vdidkom3608ef2b11s61kbt4huo5q6l"
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "./plugins/with-ios-pod-minimum.js"
     ],
     "experiments": {
       "typedRoutes": true,
