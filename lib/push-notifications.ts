@@ -1,14 +1,28 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import { API_BASE_URL } from '@/lib/api';
 
-const API_BASE_URL = 'https://www.wartimemaritime.org/api';
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
-export async function registerForPushNotificationsAsync() {
+export async function registerForPushNotificationsAsync(): Promise<string | null> {
+  const executionEnvironment =
+    typeof Constants.executionEnvironment === 'string'
+      ? Constants.executionEnvironment
+      : null;
+
+  // Expo Go (store client) cannot register Android remote push tokens on SDK 53+.
+  if (executionEnvironment === 'storeClient') {
+    return null;
+  }
+
+  const Notifications = await import('expo-notifications');
+
   if (!Device.isDevice) {
     alert('Must use physical device for Push Notifications');
-    return;
+    return null;
   }
 
   if (Platform.OS === 'android') {
@@ -29,26 +43,47 @@ export async function registerForPushNotificationsAsync() {
 
   if (finalStatus !== 'granted') {
     alert('Permission not granted');
-    return;
+    return null;
   }
 
-  const token = (
-    await Notifications.getExpoPushTokenAsync({
-      projectId: Constants.expoConfig?.extra?.eas?.projectId,
-    })
-  ).data;
+  const projectId =
+    Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId ?? null;
 
-  console.log(token);
+  if (!projectId) {
+    throw new Error('Missing EAS projectId for push token registration');
+  }
 
-  return token;
+  const attempts = Platform.OS === 'android' ? 3 : 1;
+
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const token = (
+        await Notifications.getExpoPushTokenAsync({
+          projectId,
+        })
+      ).data;
+
+      console.log(token);
+      return token;
+    } catch (error) {
+      if (attempt >= attempts) {
+        throw error;
+      }
+
+      await sleep(1200);
+    }
+  }
+
+  return null;
 }
 
 export async function getExpoTokenFromApi(authToken: string) {
+  const normalizedToken = authToken.trim();
   const response = await fetch(`${API_BASE_URL}/expo-token`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
-      Authorization: `Bearer ${authToken}`,
+      Authorization: `Bearer ${normalizedToken}`,
     },
   });
 
@@ -64,12 +99,13 @@ export async function setExpoTokenOnApi(input: {
   authToken: string;
   expoToken: string | null;
 }) {
+  const normalizedToken = input.authToken.trim();
   const response = await fetch(`${API_BASE_URL}/expo-token`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      Authorization: `Bearer ${input.authToken}`,
+      Authorization: `Bearer ${normalizedToken}`,
     },
     body: JSON.stringify({
       expo_token: input.expoToken,

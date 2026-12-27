@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { API_BASE_URL } from '@/lib/api';
 
-const API_LOGIN_URL = 'https://www.wartimemaritime.org/api/login';
+const API_LOGIN_URL = `${API_BASE_URL}/login`;
 const AUTH_SESSION_KEY = 'wva_auth_session';
 
 export type AuthUser = {
@@ -9,6 +10,11 @@ export type AuthUser = {
   email: string;
   phone: string | null;
   member_type: string | null;
+  role?: string | null;
+  user_type?: string | null;
+  is_admin?: boolean | null;
+  role_id?: number | null;
+  roles?: Array<string | { name?: string | null }>;
 };
 
 export type AuthSession = {
@@ -90,4 +96,27 @@ export async function getAuthSession(): Promise<AuthSession | null> {
 
 export async function clearAuthSession(): Promise<void> {
   await AsyncStorage.removeItem(AUTH_SESSION_KEY);
+}
+
+const ADMIN_ROLE_VALUES = new Set(['director']);
+
+function isAdminRoleValue(value: string | null | undefined) {
+  if (!value) {
+    return false;
+  }
+
+  const normalized = value.trim().toLowerCase();
+  return ADMIN_ROLE_VALUES.has(normalized);
+}
+
+export function isAdminUser(user: AuthUser | null | undefined) {
+  if (!user) {
+    return false;
+  }
+
+  return isAdminRoleValue(user.member_type);
+}
+
+export async function revokeAuthSession(token: string): Promise<void> {
+  await fetch(`${API_BASE_URL}/logout`, {method: 'POST', headers:{Accept:'application/json', Authorization:`Bearer ${token}`}});
 }

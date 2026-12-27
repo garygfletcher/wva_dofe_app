@@ -1,8 +1,18 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AppState } from 'react-native';
 
 import {
   type AuthSession,
   clearAuthSession,
+  revokeAuthSession,
   getAuthSession,
   loginWithApi,
   saveAuthSession,
@@ -31,6 +41,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [session, setSession] = useState<AuthSession | null>(null);
+  const lastRegisteredExpoTokenRef = useRef<string | null>(null);
 
   const refreshSession = async () => {
     const stored = await getAuthSession();
@@ -51,26 +62,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await saveAuthSession(newSession);
     setSession(newSession);
 
-    // Keep sign-in resilient; push registration failures should not block auth.
-    try {
-      const expoToken = await registerForPushNotificationsAsync();
-      if (expoToken) {
-        await setExpoTokenOnApi({
-          authToken: newSession.token,
-          expoToken,
-        });
-      }
-    } catch (error) {
-      console.log('Push token registration failed:', error);
-    }
-
     return newSession;
   };
 
   const logout = async () => {
+    const token = session?.token;
     await clearAuthSession();
+    lastRegisteredExpoTokenRef.current = null;
     setSession(null);
+    if (token) await revokeAuthSession(token).catch(() => undefined);
   };
+
+  useEffect(() => {
+    const authToken = session?.token?.trim();
+    if (!authToken) {
+      return;
+    }
+
+    let isMounted = true;
+    let syncInFlight = false;
+
+    const syncPushToken = async () => {
+      if (syncInFlight) {
+        return;
+      }
+
+      syncInFlight = true;
+
+      try {
+        const expoToken = await registerForPushNotificationsAsync();
+        if (!isMounted || !expoToken || expoToken === lastRegisteredExpoTokenRef.current) {
+          return;
+        }
+
+        await setExpoTokenOnApi({
+          authToken,
+          expoToken,
+        });
+
+        lastRegisteredExpoTokenRef.current = expoToken;
+      } catch (error) {
+        console.log('Push token registration failed:', error);
+      } finally {
+        syncInFlight = false;
+      }
+    };
+
+    void syncPushToken();
+
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void syncPushToken();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      appStateSubscription.remove();
+    };
+  }, [session?.token]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

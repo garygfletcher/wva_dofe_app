@@ -2,7 +2,7 @@
   "expo": {
     "name": "WVA",
     "slug": "wva",
-    "version": "1.0.6",
+    "version": "1.0.11",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "thewartimevesselsassociation",
@@ -23,8 +23,11 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.gary.fletcher.icon.The-Wartime-Vessels-Association",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
-      }
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMicrophoneUsageDescription": "Record your course presentation or test your microphone when you choose to.",
+        "NSCameraUsageDescription": "Record guardian verification or add a course evidence photo when you choose to."
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -35,7 +38,11 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.wva.wva"
+      "package": "com.wva.wva",
+      "permissions": [
+        "RECORD_AUDIO",
+        "CAMERA"
+      ]
     },
     "web": {
       "output": "static",
@@ -50,7 +57,20 @@
           "icon": "./assets/images/notification-icon.png",
           "color": "#1d70b8"
         }
-      ]
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Record your course presentation or test your microphone when you choose to."
+        }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.745584339215-8vdidkom3608ef2b11s61kbt4huo5q6l"
+        }
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -62,6 +82,6 @@
         "projectId": "5d61cd7a-abfa-4dbc-8b0c-7cc6bd199bde"
       }
     },
-    "owner": "wva"
+    "owner": "gfappassoc"
   }
 }
