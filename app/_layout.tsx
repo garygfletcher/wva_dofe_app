@@ -16,7 +16,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as Updates from 'expo-updates';
 import { useEffect, useRef } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -40,6 +40,22 @@ export default function RootLayout() {
 function RootNavigator() {
   const colorScheme = useColorScheme();
   const { authLoading } = useAuth();
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+    void import('expo-notifications').then(notifications => {
+      if (!active) return;
+      notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+        }),
+      });
+    }).catch(error => console.warn('Notification setup failed', error));
+    return () => { active = false; };
+  }, []);
   const hasCheckedForUpdate = useRef(false);
   const [fontsLoaded] = useFonts({
     EBGaramond_400Regular,

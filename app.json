@@ -71,7 +71,8 @@
         }
       ],
       "expo-apple-authentication",
-      "./plugins/with-ios-pod-minimum.js"
+      "./plugins/with-ios-pod-minimum.js",
+      "./plugins/with-ios-scene.js"
     ],
     "experiments": {
       "typedRoutes": true,
