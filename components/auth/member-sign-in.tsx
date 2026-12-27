@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  ActionSheetIOS,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -27,7 +26,6 @@ import {
   type Pending,
   type Result,
 } from '@/lib/native-sign-in';
-import { registrationContact } from '@/lib/registration-contact';
 import { API_BASE_URL } from '@/lib/api';
 
 const groups = [
@@ -239,35 +237,6 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
       <Text style={s.link}>{label}</Text>
     </Pressable>
   );
-  const fillFromCard = () =>
-    run(async () => {
-      const { presentContactPickerAsync } = await import('expo-contacts');
-      const contact = await presentContactPickerAsync().catch(() => {
-        throw new MemberError(
-          'Could not open Contacts. Enter your details below.',
-        );
-      });
-      if (!contact) return;
-      const card = registrationContact(contact);
-      const choose = (title: string, values: string[]) => {
-        if (values.length < 2) return Promise.resolve(values[0] || '');
-        return new Promise<string>((resolve) => {
-          ActionSheetIOS.showActionSheetWithOptions(
-            {
-              title,
-              options: [...values, 'Skip'],
-              cancelButtonIndex: values.length,
-            },
-            (index) => resolve(values[index] || ''),
-          );
-        });
-      };
-      if (!name.trim()) setName(card.name);
-      if (!mobile.trim())
-        setMobile(await choose('Choose your mobile number', card.phones));
-      if (!pending?.fixed && !email.trim())
-        setEmail(await choose('Choose your email address', card.emails));
-    });
   const first = screen === 'login' || screen === 'options';
   const joining = screen === 'register';
   if (authLoading)
@@ -442,29 +411,6 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                     ))}
                   </View>
                 ))}
-                {pending?.appleRegistration && Platform.OS === 'ios' && (
-                  <>
-                    <Text style={s.bold}>Your contact details</Text>
-                    <Text>
-                      Choose your own card in Contacts to fill the empty fields,
-                      or enter your details below. Check them before you
-                      continue.
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={busy}
-                      onPress={fillFromCard}
-                      style={[s.button, s.row]}
-                    >
-                      <Ionicons
-                        name="person-circle-outline"
-                        size={24}
-                        color="#102a43"
-                      />
-                      <Text style={s.bold}>Fill from my contact card</Text>
-                    </Pressable>
-                  </>
-                )}
                 <Text style={s.bold}>Full name</Text>
                 <TextInput
                   style={s.input}
@@ -475,6 +421,11 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                   onChangeText={setName}
                 />
                 <Text style={s.bold}>Mobile number</Text>
+                {pending?.appleRegistration && (
+                  <Text>
+                    Apple doesn’t share your number. Enter it or use AutoFill.
+                  </Text>
+                )}
                 <TextInput
                   style={s.input}
                   keyboardType="phone-pad"
@@ -524,6 +475,9 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                   value={email}
                   onChangeText={setEmail}
                 />
+                {joining && pending?.appleRegistration && !pending.fixed && (
+                  <Text>We’ll send a code to verify this email address.</Text>
+                )}
                 {(!joining || !pending) && (
                   <>
                     <Text style={s.bold}>
