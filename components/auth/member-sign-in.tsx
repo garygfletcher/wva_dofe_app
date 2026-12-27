@@ -104,6 +104,46 @@ function Check({
     </Pressable>
   );
 }
+function AppleFieldCheck({ lines }: { lines: string[] }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((value) => !value)}
+        style={[s.row, { minHeight: 44 }]}
+      >
+        <Ionicons
+          name={expanded ? 'chevron-up' : 'chevron-down'}
+          color="#102a43"
+          size={18}
+        />
+        <Text style={s.link}>Apple sign-in diagnostics</Text>
+      </Pressable>
+      {expanded && (
+        <View
+          style={{
+            backgroundColor: '#edf4fa',
+            padding: 12,
+            borderRadius: 10,
+            gap: 8,
+          }}
+        >
+          <Text style={s.bold}>This sign-in before any edits</Text>
+          <Text selectable style={{ color: '#102a43', lineHeight: 23 }}>
+            {lines.join('\n')}
+          </Text>
+          <Text>
+            Apple doesn’t supply a mobile number. These checks show field
+            availability only.
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
   const { authLoading, login, refreshSession } = useAuth();
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -365,6 +405,9 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                       Already a member? Link an existing account
                     </Text>
                   </Pressable>
+                )}
+                {pending?.diagnostics && (
+                  <AppleFieldCheck lines={pending.diagnostics} />
                 )}
                 {groups.map(([heading, items], i) => (
                   <View key={heading} style={{ gap: 8 }}>

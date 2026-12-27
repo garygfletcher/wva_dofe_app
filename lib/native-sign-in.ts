@@ -13,6 +13,11 @@ export type Pending = {
   name: string;
   fixed: boolean;
   appleRegistration?: boolean;
+  appleCheck?: {
+    claim: 'missing' | 'empty' | 'invalid' | 'unverified' | 'verified';
+    receivedName: boolean;
+  };
+  diagnostics?: string[];
 };
 export type Result = AuthSession | Pending;
 export class MemberError extends Error {}
@@ -114,6 +119,8 @@ export async function identify(
       .join(' ')
       .trim();
     let email = result.email?.trim() || '';
+    const appleName = Boolean(name);
+    const appleEmail = Boolean(email);
     if (result.user) {
       try {
         const previous = JSON.parse(
@@ -147,6 +154,7 @@ export async function identify(
       provider,
       nonce,
       credential: result.identityToken,
+      field_check: true,
       name,
     });
     if ('token' in response) {
@@ -154,10 +162,30 @@ export async function identify(
       return response;
     }
     if (response.step !== 'register') return response;
+    const check = response.appleCheck;
+    const claim =
+      check &&
+      ['missing', 'empty', 'invalid', 'unverified', 'verified'].includes(
+        check.claim,
+      )
+        ? check.claim
+        : 'unknown';
+    const present = (value: unknown) => (value ? 'yes' : 'no');
+    const pair = (label: string, n: unknown, e: unknown) =>
+      label + ' — name ' + present(n) + ', email ' + present(e);
     // Only the server can mark an email as verified. A local hint stays editable.
     return {
       ...response,
       appleRegistration: true,
+      diagnostics: [
+        pair('Apple to iPhone', appleName, appleEmail),
+        pair('Restored on iPhone', !appleName && name, !appleEmail && email),
+        'Name received by WVA — ' +
+          (check ? present(check.receivedName) : 'unknown'),
+        'Email in signed token — ' + claim,
+        pair('WVA to iPhone', response.name, response.email),
+        pair('Initial form', response.name || name, response.email || email),
+      ],
       name: response.name || name,
       email: response.email || email,
       fixed: Boolean(response.fixed && response.email),

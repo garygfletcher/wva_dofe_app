@@ -124,6 +124,7 @@ test('iOS binds Apple to the nonce and sends the first-consent name', async () =
         provider: 'apple',
         nonce: 'server-nonce',
         credential: 'apple-token',
+        field_check: true,
         name: 'Test Member',
       },
     ],
@@ -175,4 +176,34 @@ test('Apple registration keeps hints separate from verified fields and other App
   const second = await identify('apple');
   assert.equal(second.name, '');
   assert.equal(second.email, '');
+});
+
+test('Apple diagnostics distinguish a missing email from the server fallback without exposing values', async () => {
+  const apple = {
+    credential: {
+      identityToken: 'private-token',
+      user: 'secret-id',
+      fullName: { givenName: 'Jamie' },
+    },
+    reply: {
+      step: 'register',
+      ticket: 'secret-ticket',
+      name: 'Jamie',
+      email: 'relay@example.org',
+      fixed: true,
+      appleCheck: { claim: 'verified', receivedName: true },
+    },
+  };
+  const { identify } = client('ios', {}, apple);
+  const result = await identify('apple');
+  const report = result.diagnostics.join('\n');
+  assert.match(report, /Apple to iPhone — name yes, email no/);
+  assert.match(report, /signed token — verified/);
+  assert.match(report, /Initial form — name yes, email yes/);
+  assert.doesNotMatch(report, /private-token|Jamie|secret|@/);
+  apple.reply.appleCheck.claim = 'unexpected@example.org';
+  assert.match(
+    (await identify('apple')).diagnostics.join('\n'),
+    /signed token — unknown/,
+  );
 });
