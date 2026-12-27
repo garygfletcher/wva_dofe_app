@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,12 +13,15 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
+import { openAuthSessionAsync } from 'expo-web-browser';
+import { API_BASE_URL } from '@/lib/api';
+import { saveAuthSession } from '@/lib/auth';
 import { ChronicleFonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/auth-context';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { authLoading, isAuthenticated, login } = useAuth();
+  const { authLoading, isAuthenticated, login, refreshSession } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -28,6 +32,49 @@ export default function LoginScreen() {
       router.replace('/(tabs)');
     }
   }, [isAuthenticated, router]);
+
+  const [providers, setProviders] = useState<string[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(API_BASE_URL + '/login/providers', { signal: controller.signal })
+      .then(response => response.json())
+      .then(data => { if (Array.isArray(data.providers)) setProviders(data.providers); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  const signInWith = async (provider: string) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      const post = async (step: string, payload: Record<string, string>) => {
+        const response = await fetch(API_BASE_URL + '/login/' + step, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) throw new Error();
+        return response.json();
+      };
+      const { challenge, verifier } = await post('start', { provider });
+      const callback = 'thewartimevesselsassociation://login';
+      const result = await openAuthSessionAsync(
+        new URL('/login/app?app=' + encodeURIComponent(challenge), API_BASE_URL).href,
+        callback, { preferEphemeralSession: true },
+      );
+      if (result.type !== 'success') return;
+      if (!result.url.startsWith(callback + '?')) throw new Error();
+      const code = new URL(result.url).searchParams.get('code');
+      if (!code) throw new Error();
+      const session = await post('exchange', { verifier, code });
+      if (!session.user?.id || !session.token) throw new Error();
+      await saveAuthSession(session);
+      await refreshSession();
+    } catch {
+      setError('Sign-in failed. Please try again or use your WVA password.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const onLogin = async () => {
     if (!email.trim() || !password.trim()) {
@@ -64,9 +111,19 @@ export default function LoginScreen() {
       <KeyboardAvoidingView
         behavior={Platform.select({ ios: 'padding', android: undefined })}
         style={styles.keyboardWrap}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Text style={styles.title}>WVA Sea Skills Login</Text>
-          <Text style={styles.subtitle}>Sign in with your Wartime Maritime account</Text>
+          <Text style={styles.subtitle}>Sign in with your WVA account</Text>
+          {['google', 'apple'].filter(provider => providers.includes(provider)).map(provider => (
+            <Pressable key={provider} accessibilityRole="button" disabled={submitting}
+              onPress={() => signInWith(provider)}
+              style={[styles.button, { backgroundColor: provider === 'apple' ? '#000' : '#fff' }]}>
+              <Text style={{ color: provider === 'apple' ? '#fff' : '#111', fontSize: 17, fontWeight: '600' }}>
+                Sign in with {provider === 'apple' ? 'Apple' : 'Google'}
+              </Text>
+            </Pressable>
+          ))}
 
           <Text style={styles.label}>Email</Text>
           <TextInput
@@ -105,6 +162,7 @@ export default function LoginScreen() {
             <Text style={styles.buttonText}>{submitting ? 'Signing in...' : 'Sign in'}</Text>
           </Pressable>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
