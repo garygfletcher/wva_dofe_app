@@ -104,7 +104,13 @@ function Check({
     </Pressable>
   );
 }
-function AppleFieldCheck({ lines }: { lines: string[] }) {
+function AppleFieldCheck({
+  lines,
+  response,
+}: {
+  lines: string[];
+  response?: string;
+}) {
   const [expanded, setExpanded] = useState(false);
   return (
     <View style={{ gap: 6 }}>
@@ -134,10 +140,26 @@ function AppleFieldCheck({ lines }: { lines: string[] }) {
           <Text selectable style={{ color: '#102a43', lineHeight: 23 }}>
             {lines.join('\n')}
           </Text>
-          <Text>
-            Apple doesn’t supply a mobile number. These checks show field
-            availability only.
-          </Text>
+          {response && (
+            <>
+              <Text style={s.bold}>Full response (redacted)</Text>
+              <Text>
+                Personal details and credentials are hidden. Missing fields are
+                omitted. Press and hold to copy.
+              </Text>
+              <Text
+                selectable
+                style={{
+                  fontFamily: 'Menlo',
+                  fontSize: 12,
+                  lineHeight: 18,
+                  color: '#102a43',
+                }}
+              >
+                {response}
+              </Text>
+            </>
+          )}
         </View>
       )}
     </View>
@@ -407,7 +429,10 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                   </Pressable>
                 )}
                 {pending?.diagnostics && (
-                  <AppleFieldCheck lines={pending.diagnostics} />
+                  <AppleFieldCheck
+                    lines={pending.diagnostics}
+                    response={pending.debugResponse}
+                  />
                 )}
                 {groups.map(([heading, items], i) => (
                   <View key={heading} style={{ gap: 8 }}>

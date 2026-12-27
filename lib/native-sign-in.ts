@@ -18,6 +18,7 @@ export type Pending = {
     receivedName: boolean;
   };
   diagnostics?: string[];
+  debugResponse?: string;
 };
 export type Result = AuthSession | Pending;
 export class MemberError extends Error {}
@@ -74,6 +75,45 @@ export async function clearAppleDraft() {
   if (Platform.OS === 'ios') {
     await SecureStore.deleteItemAsync(appleDraftKey).catch(() => {});
   }
+}
+
+// Preserve field names and blank values. Only explicitly safe values may be displayed.
+function debugFields(data: object): unknown {
+  return Object.fromEntries(
+    Object.entries(data).map(([key, value]) => {
+      if (value === null || value === '' || typeof value === 'boolean')
+        return [key, value];
+      if (value === undefined) return [key, '[undefined]'];
+      if (Array.isArray(value)) return [key, value.map(() => '[redacted]')];
+      if (typeof value === 'object') return [key, debugFields(value)];
+      if (key === 'step' && value === 'register') return [key, value];
+      if (
+        key === 'claim' &&
+        ['missing', 'empty', 'invalid', 'unverified', 'verified'].includes(
+          value,
+        )
+      )
+        return [key, value];
+      if (key === 'realUserStatus' && [0, 1, 2].includes(value))
+        return [key, value];
+      if (
+        ['email_verified', 'is_private_email', 'nonce_supported'].includes(
+          key,
+        ) &&
+        ['true', 'false'].includes(value)
+      )
+        return [key, value];
+      if (
+        ['iss', 'aud'].includes(key) &&
+        [
+          'https://appleid.apple.com',
+          'com.gary.fletcher.icon.The-Wartime-Vessels-Association',
+        ].includes(value)
+      )
+        return [key, value];
+      return [key, '[redacted]'];
+    }),
+  );
 }
 
 export async function identify(
@@ -185,6 +225,14 @@ export async function identify(
     return {
       ...response,
       appleRegistration: true,
+      debugResponse: JSON.stringify(
+        {
+          appleCredential: debugFields(result),
+          wvaResponse: debugFields(response),
+        },
+        null,
+        2,
+      ),
       diagnostics: [
         'iOS requested — name ' +
           flag(scopes.wvaRequestedName) +

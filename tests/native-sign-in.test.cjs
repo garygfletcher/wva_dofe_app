@@ -232,3 +232,35 @@ test('distinguishes scopes requested on iOS from scopes reported by Apple', asyn
     'Apple authorised this time — name unknown, email no',
   );
 });
+
+test('response viewer retains null and empty fields and masks credentials and personal data', async () => {
+  const apple = {
+    credential: {
+      identityToken: 'SECRET.jwt',
+      authorizationCode: 'SECRET.code',
+      user: 'SECRET.id',
+      fullName: { givenName: 'SECRET.name', familyName: null },
+      email: '',
+    },
+    reply: {
+      step: 'register',
+      ticket: 'SECRET.ticket',
+      name: 'SECRET.name',
+      fixed: true,
+      email: 'SECRET@example.org',
+      signedClaims: {
+        email_verified: 'true',
+        sub: 'SECRET.subject',
+        nonce: 'SECRET.nonce',
+        extra: 'SECRET.unknown',
+      },
+    },
+  };
+  const result = await client('ios', {}, apple).identify('apple');
+  assert.doesNotMatch(result.debugResponse, /SECRET/);
+  const data = JSON.parse(result.debugResponse);
+  assert.equal(data.appleCredential.fullName.familyName, null);
+  assert.equal(data.appleCredential.email, '');
+  assert.equal(data.wvaResponse.signedClaims.email_verified, 'true');
+  assert.equal(data.wvaResponse.ticket, '[redacted]');
+});
