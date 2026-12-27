@@ -207,3 +207,28 @@ test('Apple diagnostics distinguish a missing email from the server fallback wit
     /signed token — unknown/,
   );
 });
+
+test('distinguishes scopes requested on iOS from scopes reported by Apple', async () => {
+  const apple = {
+    credential: {
+      identityToken: 'token',
+      user: 'id',
+      wvaRequestedName: true,
+      wvaRequestedEmail: true,
+      wvaGrantedEmail: false,
+    },
+    reply: {
+      step: 'register',
+      ticket: 'ticket',
+      name: '',
+      email: '',
+      fixed: false,
+    },
+  };
+  const result = await client('ios', {}, apple).identify('apple');
+  assert.equal(result.diagnostics[0], 'iOS requested — name yes, email yes');
+  assert.equal(
+    result.diagnostics[1],
+    'Apple authorised this time — name unknown, email no',
+  );
+});

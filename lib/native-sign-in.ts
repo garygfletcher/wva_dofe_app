@@ -162,6 +162,12 @@ export async function identify(
       return response;
     }
     if (response.step !== 'register') return response;
+    const scopes = result as typeof result & {
+      wvaRequestedName?: boolean;
+      wvaRequestedEmail?: boolean;
+      wvaGrantedName?: boolean;
+      wvaGrantedEmail?: boolean;
+    };
     const check = response.appleCheck;
     const claim =
       check &&
@@ -173,11 +179,21 @@ export async function identify(
     const present = (value: unknown) => (value ? 'yes' : 'no');
     const pair = (label: string, n: unknown, e: unknown) =>
       label + ' — name ' + present(n) + ', email ' + present(e);
+    const flag = (value?: boolean) =>
+      typeof value === 'boolean' ? present(value) : 'unknown';
     // Only the server can mark an email as verified. A local hint stays editable.
     return {
       ...response,
       appleRegistration: true,
       diagnostics: [
+        'iOS requested — name ' +
+          flag(scopes.wvaRequestedName) +
+          ', email ' +
+          flag(scopes.wvaRequestedEmail),
+        'Apple authorised this time — name ' +
+          flag(scopes.wvaGrantedName) +
+          ', email ' +
+          flag(scopes.wvaGrantedEmail),
         pair('Apple to iPhone', appleName, appleEmail),
         pair('Restored on iPhone', !appleName && name, !appleEmail && email),
         'Name received by WVA — ' +
