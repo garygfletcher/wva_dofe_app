@@ -1,0 +1,11 @@
+import { API_BASE_URL } from './api';
+export type Question={left?:number;top?:number;reference?:string;unit?:string;reveal?:string;explanation?:string;id:string;prompt:string;options:{value:string;label:string;image?:string}[];input?:string;length?:number;number?:number;row?:number;col?:number;direction?:string;tip_target?:string};
+export type Challenge={id:string;title:string;type:string;signal?:string;media?:Block[];regions?:{value:string;path:string}[];questions:Question[];saved:{cells?:Record<string,{value:string;correct:boolean}>;answers:Record<string,string>;results:Record<string,{value:string;correct:boolean;message:string}>;complete:boolean}};
+export type Block={items?:{text:string;url?:string}[];level?:number;rows?:{text:string;runs?:{text:string;url?:string}[]}[][];type:string;id?:string;text?:string;url?:string;title?:string;alt?:string;xml?:string;runs?:{text:string;bold?:boolean;italic?:boolean;underline?:boolean;id?:string;url?:string}[]};
+export type NativeLesson={can_save?:boolean;save_notice?:string;signals?:import('@/components/course/native-signals').Signals;revision:string;schema_version:number;code:string;title:string;blocks:Block[];challenges:Challenge[];requires_evidence:boolean;evidence_prompt:string;evidence_instructions:string[];progress:{task_state:Record<string,any>;evidence_text:string;minutes_spent:number|null;completed:boolean;recording_id:number|null};session_plan:{combined:boolean;total_minutes:number;rows:{label?:string;activity?:string;minutes:number;week_offset:number}[]}|null};
+export async function courseRequest<T>(token:string,path:string,body?:unknown):Promise<T>{
+ const form=body instanceof FormData;
+ const r=await fetch(`${API_BASE_URL}/course${path}`,{method:body===undefined?'GET':'POST',headers:{Accept:'application/json',Authorization:`Bearer ${token}`,...(body!==undefined&&!form?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:form?body:JSON.stringify(body)}:{})});
+ const data=await r.json().catch(()=>null);if(!r.ok)throw new Error(data?.message||'Could not save. Check your connection and try again.');return data;
+}
+export function fetchNativeLesson(token:string,code:string){return courseRequest<NativeLesson>(token,`/lessons/${encodeURIComponent(code)}`);}

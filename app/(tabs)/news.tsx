@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ChronicleFonts } from '@/constants/theme';
+import {Ionicons} from '@expo/vector-icons';
 import { fetchNewsStories, normalizeNewsCategory, resolveNewsAssetUrl, type NewsStory } from '@/lib/news-stories';
 import { subscribeTabRefresh } from '@/lib/tab-refresh';
 
@@ -73,7 +73,7 @@ export default function NewsTabScreen() {
   useEffect(() => {
     return subscribeTabRefresh('news', () => {
       setActiveFilter(null);
-      void loadFirstPage(null, true);
+      void loadFirstPage(null, false);
     });
   }, [loadFirstPage]);
 
@@ -166,16 +166,16 @@ export default function NewsTabScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void loadFirstPage(activeFilter, true)} />}>
         <View style={styles.paper}>
-          <Text style={styles.headline}>News Stories</Text>
+          <View style={styles.headingRow}><View style={styles.headingIcon}><Ionicons name="newspaper-outline" size={28} color="#102a43"/></View><View style={{flex:1,gap:4}}><Text style={styles.headline}>News</Text><Text style={styles.storyExcerpt}>Stories from our maritime community</Text></View></View>
 
           {filterChips.length > 0 && (
             <View style={styles.categoryRow}>
               {filterChips.map((category) => (
                 <Pressable
-                  key={category.value ?? 'all'}
+                  accessibilityRole="button" accessibilityState={{selected:activeFilter===category.value}} key={category.value ?? 'all'}
                   style={[styles.categoryChip, activeFilter === category.value && styles.categoryChipActive]}
                   onPress={() => setActiveFilter(category.value)}>
-                  <Text style={styles.categoryChipText}>{category.label}</Text>
+                  <Text style={[styles.categoryChipText,activeFilter===category.value&&{color:'white'}]}>{category.label}</Text>
                 </Pressable>
               ))}
             </View>
@@ -208,12 +208,12 @@ export default function NewsTabScreen() {
                     {!!storyImageUrl && (
                       <Image source={{ uri: storyImageUrl }} style={styles.storyImage} resizeMode="cover" />
                     )}
-                    <Text style={styles.storyTitle}>{story.title}</Text>
-                    {!!story.excerpt && <Text style={styles.storyExcerpt}>{story.excerpt}</Text>}
+                    <View style={styles.storyContent}><Text style={styles.storyTitle}>{story.title}</Text>
+                    {!!story.excerpt && <Text numberOfLines={3} style={styles.storyExcerpt}>{story.excerpt.replace(/<[^>]*>/g,'')}</Text>}
                     <View style={styles.metaRow}>
-                      <Text style={styles.metaText}>{normalizeNewsCategory(story.category).label ?? 'uncategorized'}</Text>
+                      <Text style={styles.metaText}>{normalizeNewsCategory(story.category).label ?? 'WVA news'}</Text>
                       <Text style={styles.metaText}>{formatDate(story.published_at)}</Text>
-                    </View>
+                    </View><Text style={styles.readLink}>Read the story →</Text></View>
                   </Pressable>
                 );
               })}
@@ -258,120 +258,6 @@ function normalizeTagValue(value: string) {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-const ink = '#2b1f12';
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#e8dbc0',
-  },
-  content: {
-    padding: 14,
-  },
-  paper: {
-    backgroundColor: '#f3ead6',
-    padding: 14,
-    gap: 10,
-  },
-  headline: {
-    color: ink,
-    fontFamily: ChronicleFonts.headingBlack,
-    fontSize: 34,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  categoryChip: {
-    borderWidth: 1,
-    borderColor: ink,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: 'rgba(243,234,214,0.9)',
-  },
-  categoryChipActive: {
-    backgroundColor: 'rgba(236,198,110,0.85)',
-  },
-  categoryChipText: {
-    color: ink,
-    fontFamily: ChronicleFonts.bodySemiBold,
-    fontSize: 12,
-    textTransform: 'uppercase',
-  },
-  activeFilter: {
-    color: ink,
-    fontFamily: ChronicleFonts.bodySemiBold,
-    fontSize: 13,
-  },
-  centerRow: {
-    paddingVertical: 18,
-    alignItems: 'center',
-  },
-  errorText: {
-    color: '#8b0000',
-    fontFamily: ChronicleFonts.bodySemiBold,
-  },
-  emptyText: {
-    color: ink,
-    fontFamily: ChronicleFonts.body,
-  },
-  listWrap: {
-    gap: 10,
-  },
-  storyCard: {
-    borderWidth: 1,
-    borderColor: ink,
-    backgroundColor: 'rgba(243,234,214,0.75)',
-    padding: 12,
-    gap: 6,
-  },
-  storyImage: {
-    width: '100%',
-    height: 180,
-    borderWidth: 1,
-    borderColor: ink,
-    backgroundColor: '#d9c9a8',
-  },
-  storyTitle: {
-    color: ink,
-    fontFamily: ChronicleFonts.heading,
-    fontSize: 23,
-    lineHeight: 28,
-  },
-  storyExcerpt: {
-    color: ink,
-    fontFamily: ChronicleFonts.body,
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  metaRow: {
-    marginTop: 2,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  metaText: {
-    color: '#6b5a46',
-    fontFamily: ChronicleFonts.bodySemiBold,
-    fontSize: 12,
-    textTransform: 'uppercase',
-  },
-  loadMoreButton: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: ink,
-    backgroundColor: 'rgba(236,198,110,0.85)',
-    borderRadius: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  loadMoreText: {
-    color: ink,
-    fontFamily: ChronicleFonts.bodySemiBold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    fontSize: 12,
-  },
+const styles=StyleSheet.create({
+ screen:{flex:1,backgroundColor:'#f3ead6'},content:{padding:20,paddingBottom:36},paper:{gap:18},headingRow:{flexDirection:'row',gap:14,alignItems:'center',paddingVertical:8},headingIcon:{width:58,height:58,borderRadius:29,backgroundColor:'#fffdf7',alignItems:'center',justifyContent:'center'},headline:{fontSize:28,lineHeight:34,fontWeight:'800',color:'#102a43'},categoryRow:{flexDirection:'row',flexWrap:'wrap',gap:8},categoryChip:{borderWidth:1,borderColor:'#ded5c3',borderRadius:22,paddingHorizontal:16,paddingVertical:12,backgroundColor:'#fffdf7'},categoryChipActive:{backgroundColor:'#102a43',borderColor:'#102a43'},categoryChipText:{fontSize:14,fontWeight:'600',color:'#102a43'},activeFilter:{fontSize:14,color:'#526375'},centerRow:{padding:24,alignItems:'center'},errorText:{color:'#9b2636',fontSize:16},emptyText:{fontSize:16,color:'#475569'},listWrap:{gap:18},storyCard:{borderRadius:16,overflow:'hidden',borderWidth:1,borderColor:'#ded5c3',backgroundColor:'#fffdf7'},storyContent:{padding:20,gap:12},storyImage:{width:'100%',height:190,backgroundColor:'#e3dbc9'},storyTitle:{fontSize:20,lineHeight:26,fontWeight:'700',color:'#102a43'},storyExcerpt:{fontSize:16,lineHeight:24,color:'#475569'},metaRow:{flexDirection:'row',justifyContent:'space-between',flexWrap:'wrap',gap:8},metaText:{fontSize:13,color:'#526375'},readLink:{fontSize:16,fontWeight:'700',color:'#102a43'},loadMoreButton:{minHeight:52,backgroundColor:'#102a43',borderRadius:12,alignItems:'center',justifyContent:'center'},loadMoreText:{color:'white',fontWeight:'700',fontSize:16}
 });

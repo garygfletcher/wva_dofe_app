@@ -1,36 +1,14 @@
 import React from 'react';
-import { ActivityIndicator, View } from 'react-native';
-import { Redirect, Tabs } from 'expo-router';
+import { Tabs } from 'expo-router';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
-import { useAuth } from '@/contexts/auth-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { emitTabRefresh } from '@/lib/tab-refresh';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
-  const { authLoading, isAuthenticated } = useAuth();
-
-  if (authLoading) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: '#f3ead6',
-        }}>
-        <ActivityIndicator size="large" color="#2b1f12" />
-      </View>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Redirect href="/login" />;
-  }
-
   return (
     <Tabs
       screenOptions={{

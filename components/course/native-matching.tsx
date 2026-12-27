@@ -1,0 +1,15 @@
+import {useEffect,useState} from 'react';
+import {View,Text,Pressable} from 'react-native';
+import {Image} from 'expo-image';
+import {SvgXml} from 'react-native-svg';
+import {Challenge} from '@/lib/native-course';
+import {DragCard,DropTarget} from './native-drag';
+import {Action,s,palette} from './native-controls';
+export default function NativeMatching({group,busy,readOnly,onSave}:{group:Challenge;busy:boolean;readOnly:boolean;onSave:(id:string,a:Record<string,string>)=>void}){
+ const [answers,setAnswers]=useState(group.saved.answers),[selected,setSelected]=useState('');useEffect(()=>setAnswers(group.saved.answers),[group.saved.answers]);
+ const disabled=busy||readOnly||group.saved.complete;
+ const options=Array.from(new Map(group.questions.flatMap(q=>q.options).map(o=>[o.value,o])).values());
+ const place=(id:string,value:string)=>{if(disabled||!value||group.saved.results[id]?.correct)return;const next={...answers,[id]:value};setAnswers(next);setSelected('');onSave(group.id,next)};
+ const bank=<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{options.map(o=><DragCard key={o.value} scope={group.id} value={o.value} label={o.label} disabled={disabled}><Pressable disabled={disabled} onPress={()=>setSelected(o.value)} style={{backgroundColor:selected===o.value?'#ffe58a':'white',padding:12,borderWidth:2,borderColor:palette.ink,borderRadius:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{o.label}</Text></Pressable></DragCard>)}</View>;
+ return <View style={s.panel}><Text style={s.title}>{group.title}</Text><Text style={s.text}>Drag a card onto its answer space. You can also tap a card, then tap a space. Each placement is checked and saved.</Text>{group.questions.map((q,i)=>{const result=group.saved.results[q.id],correct=result?.correct;return <View key={q.id} style={{gap:10,marginVertical:10}}><Text style={s.text}>{q.prompt}</Text>{group.media?.[i]&&(group.media[i].type==='image'?<Image source={group.media[i].url} contentFit="contain" style={{height:100,width:'100%'}}/>:group.media[i].xml?<SvgXml xml={group.media[i].xml!} width="100%" height={100}/>:null)}{!correct&&!group.saved.complete&&bank}<DropTarget scope={group.id} id={q.id} disabled={disabled||correct} onDrop={v=>place(q.id,v)}><Pressable disabled={disabled||correct} onPress={()=>place(q.id,selected)} style={{minHeight:66,padding:14,borderRadius:8,borderWidth:2,borderStyle:correct?'solid':'dashed',borderColor:correct?palette.green:result?.message?palette.red:palette.ink,backgroundColor:correct?'#e2f1e8':result?.message?'#fce9ec':'white'}}><Text style={s.text}>{options.find(o=>o.value===answers[q.id])?.label||'Drop your answer here'}</Text></Pressable></DropTarget>{!!result?.message&&<Text style={{color:correct?palette.green:palette.red}}>{result.message}</Text>}</View>})}{busy&&<Text>Checking and saving…</Text>}{!busy&&JSON.stringify(answers)!==JSON.stringify(group.saved.answers)&&<Action label="Retry saving" disabled={readOnly} onPress={()=>onSave(group.id,answers)}/ >}{group.saved.complete&&<Action label="Challenge passed and saved." green disabled onPress={()=>{}}/>}</View>
+}

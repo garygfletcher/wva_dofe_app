@@ -1,4 +1,4 @@
-export type AppTabName = 'index' | 'explore' | 'news' | 'account';
+export type AppTabName = 'index' | 'explore' | 'news' | 'admin' | 'account';
 
 type Listener = () => void;
 
@@ -6,6 +6,7 @@ const listeners: Record<AppTabName, Set<Listener>> = {
   index: new Set<Listener>(),
   explore: new Set<Listener>(),
   news: new Set<Listener>(),
+  admin: new Set<Listener>(),
   account: new Set<Listener>(),
 };
 

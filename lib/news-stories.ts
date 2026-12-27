@@ -1,5 +1,7 @@
-const SITE_BASE_URL = 'https://www.wartimemaritime.org';
-const API_BASE_URL = `${SITE_BASE_URL}/api`;
+import { API_BASE_URL } from '@/lib/api';
+
+const SITE_BASE_URL = new URL(API_BASE_URL).origin;
+const ADMIN_NEWS_CREATE_URL = `${API_BASE_URL}/admin/news`;
 
 export type NewsStory = {
   id: number;
@@ -33,6 +35,20 @@ export type FetchNewsStoriesInput = {
   category?: string | null;
   page?: number;
   perPage?: number;
+};
+
+export type CreateAdminNewsStoryInput = {
+  authToken: string;
+  title: string;
+  tags?: string | null;
+  body: string;
+  excerpt?: string | null;
+  videoUrl?: string | null;
+  image?: {
+    uri: string;
+    name?: string;
+    type?: string;
+  } | null;
 };
 
 export async function fetchNewsStories(input: FetchNewsStoriesInput = {}) {
@@ -127,7 +143,7 @@ export function normalizeNewsCategory(category: NewsStory['category']) {
   return { label, value };
 }
 
-export function resolveNewsAssetUrl(url: string | null | undefined) {
+export function resolveNewsAssetUrl(url: string | null | undefined): string | null {
   if (!url) {
     return null;
   }
@@ -138,12 +154,104 @@ export function resolveNewsAssetUrl(url: string | null | undefined) {
   }
 
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    const parsed = new URL(trimmed);
+    if (['wartimemaritime.org', 'www.wartimemaritime.org'].includes(parsed.hostname)) {
+      return SITE_BASE_URL + parsed.pathname + parsed.search + parsed.hash;
+    }
     return trimmed;
   }
 
   if (trimmed.startsWith('//')) {
-    return `https:${trimmed}`;
+    return resolveNewsAssetUrl(`https:${trimmed}`);
   }
 
   return `${SITE_BASE_URL}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+}
+
+export async function createAdminNewsStory(input: CreateAdminNewsStoryInput) {
+  const rawToken = input.authToken.trim();
+  const authorizationHeader = /^Bearer\s+/i.test(rawToken) ? rawToken : `Bearer ${rawToken}`;
+
+  console.log('[AdminNews] Create story request', {
+    url: ADMIN_NEWS_CREATE_URL,
+    hasToken: Boolean(rawToken),
+    tokenPreview: rawToken ? `${rawToken.slice(0, 12)}...` : null,
+  });
+
+  const formData = new FormData();
+  formData.append('title', input.title);
+  formData.append('body', input.body);
+
+  if (input.tags?.trim()) {
+    formData.append('tags', input.tags.trim());
+  }
+
+  if (input.excerpt?.trim()) {
+    formData.append('excerpt', input.excerpt.trim());
+  }
+
+  if (input.videoUrl?.trim()) {
+    formData.append('video_url', input.videoUrl.trim());
+  }
+
+  if (input.image?.uri) {
+    formData.append('image', {
+      uri: input.image.uri,
+      name: input.image.name ?? 'upload.jpg',
+      type: input.image.type ?? 'image/jpeg',
+    } as never);
+  }
+  const performRequest = (headers: Record<string, string>) =>
+    fetch(ADMIN_NEWS_CREATE_URL, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+  let response = await performRequest({
+    Accept: 'application/json',
+    Authorization: authorizationHeader,
+  });
+
+  if (response.status === 401 || response.status === 403) {
+    console.log('[AdminNews] Retrying with raw token headers', {
+      url: ADMIN_NEWS_CREATE_URL,
+      status: response.status,
+    });
+
+    response = await performRequest({
+      Accept: 'application/json',
+      Authorization: rawToken,
+      'X-API-TOKEN': rawToken,
+    });
+  }
+
+  let data: unknown;
+
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    const message =
+      typeof data === 'object' &&
+      data !== null &&
+      'message' in data &&
+      typeof (data as { message?: unknown }).message === 'string'
+        ? (data as { message: string }).message
+        : `Unable to create story (${response.status})`;
+
+    console.error('[AdminNews] Create story failed', {
+      url: ADMIN_NEWS_CREATE_URL,
+      status: response.status,
+      message,
+      response: data,
+    });
+
+    throw new Error(`${message} [url: ${ADMIN_NEWS_CREATE_URL}]`);
+  }
+
+  return data;
 }

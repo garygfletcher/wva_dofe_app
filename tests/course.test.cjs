@@ -1,0 +1,15 @@
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const ts=require('typescript');
+function setup(fetch){const exports={};const source=ts.transpileModule(fs.readFileSync('lib/course.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;vm.runInNewContext(source,{exports,require:()=>({API_BASE_URL:'https://www.wartimevessels.org/api'}),fetch,URL,Error});return exports;}
+test('course uses authenticated API data including combined weeks without a bundled quiz',async()=>{let request;const data={schema_version:1,lessons:[{code:'new_lesson',week_label:'11 and 12'}]};const api=setup(async(...args)=>{request=args;return{ok:true,json:async()=>data};});assert.equal(await api.fetchCourse(' test-token '),data);assert.equal(request[0],'https://www.wartimevessels.org/api/course');assert.equal(request[1].headers.Authorization,'Bearer test-token');});
+test('handoff posts only a destination and validates the exact trusted URL',async()=>{let request;const ticket={url:'https://www.wartimevessels.org/app/course/open',method:'POST',body:'ticket='+'a'.repeat(64),expires_in:60};const api=setup(async(...args)=>{request=args;return{ok:true,json:async()=>ticket};});assert.equal(await api.launchCourse('secret','rnps'),ticket);assert.equal(request[1].body,JSON.stringify({destination:'rnps'}));assert.ok(!ticket.url.includes('secret'));});
+test('rejects malicious handoff URLs, credentials in URLs and unsupported course versions',async()=>{for(const url of ['https://www.wartimevessels.org.evil.invalid/app/course/open','https://user@www.wartimevessels.org/app/course/open','http://www.wartimevessels.org/app/course/open']){const api=setup(async()=>({ok:true,json:async()=>({url,method:'POST',body:'ticket='+'a'.repeat(64)})}));await assert.rejects(api.launchCourse('token','rnps'));}const api=setup(async()=>({ok:true,json:async()=>({schema_version:2,lessons:[]})}));await assert.rejects(api.fetchCourse('token'));});
+test('API failures remain errors rather than empty or falsely completed progress',async()=>{const api=setup(async()=>({ok:false,status:401,json:async()=>({message:'Unauthenticated'})}));await assert.rejects(api.fetchCourse('token'),error=>error.status===401);assert.equal(api.isWebsiteUrl('https://www.wartimevessels.org/dofe/rnps'),true);assert.equal(api.isWebsiteUrl('https://www.wartimevessels.org.evil.invalid'),false);assert.equal(api.isWebsiteUrl('javascript:alert(1)'),false);});
+test('guest activities use the public catalogue without account credentials',async()=>{
+  const api=setup(async(url,options)=>{
+    assert.equal(url,'https://www.wartimevessels.org/api/course/catalogue');
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.headers.Authorization,undefined);
+    return {ok:true,json:async()=>({lessons:[{code:'rnps'}]})};
+  });
+  assert.equal((await api.fetchCatalogue(new AbortController().signal))[0].code,'rnps');
+});

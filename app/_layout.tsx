@@ -14,7 +14,9 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import * as Updates from 'expo-updates';
+import { useEffect, useRef } from 'react';
+import { Alert } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -38,6 +40,7 @@ export default function RootLayout() {
 function RootNavigator() {
   const colorScheme = useColorScheme();
   const { authLoading } = useAuth();
+  const hasCheckedForUpdate = useRef(false);
   const [fontsLoaded] = useFonts({
     EBGaramond_400Regular,
     EBGaramond_600SemiBold,
@@ -54,6 +57,43 @@ function RootNavigator() {
     }
   }, [authLoading, fontsLoaded]);
 
+  useEffect(() => {
+    if (!fontsLoaded || authLoading || hasCheckedForUpdate.current) {
+      return;
+    }
+
+    hasCheckedForUpdate.current = true;
+
+    const checkForOtaUpdate = async () => {
+      if (!Updates.isEnabled) {
+        return;
+      }
+
+      try {
+        const update = await Updates.checkForUpdateAsync();
+        if (!update.isAvailable) {
+          return;
+        }
+
+        await Updates.fetchUpdateAsync();
+
+        Alert.alert('Update available', 'A new update has been downloaded.', [
+          { text: 'Later', style: 'cancel' },
+          {
+            text: 'Restart now',
+            onPress: () => {
+              void Updates.reloadAsync();
+            },
+          },
+        ]);
+      } catch (error) {
+        console.log('[OTA] Update check failed', error);
+      }
+    };
+
+    void checkForOtaUpdate();
+  }, [authLoading, fontsLoaded]);
+
   if (!fontsLoaded || authLoading) {
     return null;
   }
@@ -67,7 +107,10 @@ function RootNavigator() {
           <Stack.Screen
             name="news/[slug]"
             options={{
-              title: 'News Story',
+              title: 'News',
+              headerStyle:{backgroundColor:'#f3ead6'},
+              headerTintColor:'#102a43',
+              headerShadowVisible:false,
               headerBackTitle: 'News',
             }}
           />
