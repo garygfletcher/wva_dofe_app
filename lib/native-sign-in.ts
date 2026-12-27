@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import * as Apple from 'expo-apple-authentication';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { openAuthSessionAsync } from 'expo-web-browser';
@@ -11,6 +12,7 @@ export type Pending = {
   email: string;
   name: string;
   fixed: boolean;
+  appleRegistration?: boolean;
 };
 export type Result = AuthSession | Pending;
 export class MemberError extends Error {}
@@ -62,6 +64,13 @@ if (Platform.OS !== 'web') {
   });
 }
 
+const appleDraftKey = 'wva.apple.registration';
+export async function clearAppleDraft() {
+  if (Platform.OS === 'ios') {
+    await SecureStore.deleteItemAsync(appleDraftKey).catch(() => {});
+  }
+}
+
 export async function identify(
   provider: 'apple' | 'google',
 ): Promise<Result | null> {
@@ -93,14 +102,66 @@ export async function identify(
     });
     if (!result.identityToken)
       throw new MemberError('Apple could not verify this account.');
-    return request<Result>('native/identify', {
+    // Apple can omit both fields after first consent, even if registration
+    // was interrupted. Keep only the latest Apple profile on this device.
+    const key = appleDraftKey;
+    let name = [
+      result.fullName?.givenName,
+      result.fullName?.middleName,
+      result.fullName?.familyName,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    let email = result.email?.trim() || '';
+    if (result.user) {
+      try {
+        const previous = JSON.parse(
+          (await SecureStore.getItemAsync(key)) || 'null',
+        );
+        const reuse =
+          previous?.user === result.user && previous.expires > Date.now();
+        if (reuse) {
+          name ||= previous.name || '';
+          email ||= previous.email || '';
+        }
+        if (name || email) {
+          await SecureStore.setItemAsync(
+            key,
+            JSON.stringify({
+              user: result.user,
+              name,
+              email,
+              expires: reuse ? previous.expires : Date.now() + 86400000,
+            }),
+            { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
+          );
+        } else if (previous) {
+          await SecureStore.deleteItemAsync(key);
+        }
+      } catch {
+        // Keychain availability must never block authentication.
+      }
+    }
+    const response = await request<Result>('native/identify', {
       provider,
       nonce,
       credential: result.identityToken,
-      name: [result.fullName?.givenName, result.fullName?.familyName]
-        .filter(Boolean)
-        .join(' '),
+      name,
     });
+    if ('token' in response) {
+      await clearAppleDraft();
+      return response;
+    }
+    if (response.step !== 'register') return response;
+    // Only the server can mark an email as verified. A local hint stays editable.
+    return {
+      ...response,
+      appleRegistration: true,
+      name: response.name || name,
+      email: response.email || email,
+      fixed: Boolean(response.fixed && response.email),
+    };
   }
   // Apple offers no Android system sign-in sheet. Return to native UI using the proof-bound handoff.
   const { challenge, verifier } = await request<{

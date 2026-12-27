@@ -4,16 +4,27 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const ts = require('typescript');
 
-function client(OS, overrides = {}) {
+function client(OS, overrides = {}, apple = {}) {
   const requests = [];
   const exports = {};
+  let stored;
   const modules = {
+    'expo-secure-store': {
+      getItemAsync: async () => stored,
+      setItemAsync: async (_, value) => {
+        stored = value;
+      },
+      deleteItemAsync: async () => {
+        stored = undefined;
+      },
+    },
     'react-native': { Platform: { OS } },
     './api': { API_BASE_URL: 'https://www.wartimevessels.org/api' },
     'expo-apple-authentication': {
       AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
       async signInAsync({ nonce }) {
         assert.equal(nonce, 'server-nonce');
+        if (apple.credential) return apple.credential;
         return {
           identityToken: 'apple-token',
           fullName: { givenName: 'Test', familyName: 'Member' },
@@ -51,11 +62,14 @@ function client(OS, overrides = {}) {
     return {
       ok: true,
       status: 200,
-      json: async () => ({
-        nonce: 'server-nonce',
-        challenge: 'public-challenge',
-        verifier: 'private-verifier',
-      }),
+      json: async () =>
+        url.endsWith('/native/identify') && apple.reply
+          ? apple.reply
+          : {
+              nonce: 'server-nonce',
+              challenge: 'public-challenge',
+              verifier: 'private-verifier',
+            },
     };
   };
   const source = ts.transpileModule(
@@ -122,4 +136,43 @@ test('Android keeps the Apple verifier out of the browser', async () => {
     ['start', { provider: 'apple', native: true }],
     ['exchange', { verifier: 'private-verifier', code: 'proof' }],
   ]);
+});
+test('Apple registration keeps hints separate from verified fields and other Apple accounts', async () => {
+  const apple = {
+    credential: {
+      identityToken: 'a',
+      user: 'first',
+      email: 'hint@example.org',
+      fullName: { givenName: 'Alice' },
+    },
+    reply: {
+      step: 'register',
+      ticket: 'ticket',
+      name: '',
+      email: '',
+      fixed: false,
+    },
+  };
+  const { identify } = client('ios', {}, apple);
+  const first = await identify('apple');
+  assert.equal(first.name, 'Alice');
+  assert.equal(first.email, 'hint@example.org');
+  assert.equal(first.fixed, false);
+  apple.credential = { identityToken: 'a2', user: 'first' };
+  const retry = await identify('apple');
+  assert.equal(retry.name, 'Alice');
+  assert.equal(retry.email, 'hint@example.org');
+  apple.reply = {
+    ...apple.reply,
+    email: 'relay@privaterelay.appleid.com',
+    fixed: true,
+  };
+  const verified = await identify('apple');
+  assert.equal(verified.email, apple.reply.email);
+  assert.equal(verified.fixed, true);
+  apple.credential = { identityToken: 'b', user: 'second' };
+  apple.reply = { ...apple.reply, email: '', fixed: false };
+  const second = await identify('apple');
+  assert.equal(second.name, '');
+  assert.equal(second.email, '');
 });

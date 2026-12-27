@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { saveAuthSession } from '@/lib/auth';
 import { useAuth } from '@/contexts/auth-context';
 import {
+  clearAppleDraft,
   identify,
   MemberError,
   request,
@@ -162,6 +163,7 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
       if (!result) return;
       if ('token' in result && result.token && result.user?.id) {
         await saveAuthSession(result);
+        await clearAppleDraft();
         await refreshSession();
         return;
       }
@@ -409,10 +411,22 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                     ))}
                   </View>
                 ))}
+                {pending?.appleRegistration && (
+                  <Text>
+                    Apple doesn’t share your mobile number. Use AutoFill or
+                    enter it below.
+                    {!pending.name &&
+                      ' Apple didn’t return your name this time. Please add it below.'}
+                    {!pending.email &&
+                      ' Please enter an email address for your membership.'}
+                  </Text>
+                )}
                 <Text style={s.bold}>Full name</Text>
                 <TextInput
                   style={s.input}
                   autoComplete="name"
+                  autoCapitalize="words"
+                  placeholder="Your full name"
                   value={name}
                   onChangeText={setName}
                 />
@@ -420,7 +434,10 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                 <TextInput
                   style={s.input}
                   keyboardType="phone-pad"
-                  autoComplete="tel"
+                  autoComplete={Platform.OS === 'ios' ? undefined : 'tel'}
+                  textContentType={
+                    Platform.OS === 'ios' ? 'telephoneNumber' : undefined
+                  }
                   placeholder="07700 900123 or +44…"
                   value={mobile}
                   onChangeText={setMobile}
