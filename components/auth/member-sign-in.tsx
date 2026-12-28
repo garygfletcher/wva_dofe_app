@@ -104,68 +104,6 @@ function Check({
     </Pressable>
   );
 }
-function AppleFieldCheck({
-  lines,
-  response,
-}: {
-  lines: string[];
-  response?: string;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <View style={{ gap: 6 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        onPress={() => setExpanded((value) => !value)}
-        style={[s.row, { minHeight: 44 }]}
-      >
-        <Ionicons
-          name={expanded ? 'chevron-up' : 'chevron-down'}
-          color="#102a43"
-          size={18}
-        />
-        <Text style={s.link}>Apple sign-in diagnostics</Text>
-      </Pressable>
-      {expanded && (
-        <View
-          style={{
-            backgroundColor: '#edf4fa',
-            padding: 12,
-            borderRadius: 10,
-            gap: 8,
-          }}
-        >
-          <Text style={s.bold}>This sign-in before any edits</Text>
-          <Text selectable style={{ color: '#102a43', lineHeight: 23 }}>
-            {lines.join('\n')}
-          </Text>
-          {response && (
-            <>
-              <Text style={s.bold}>Full response (redacted)</Text>
-              <Text>
-                Personal details and credentials are hidden. Missing fields are
-                omitted. Press and hold to copy.
-              </Text>
-              <Text
-                selectable
-                style={{
-                  fontFamily: 'Menlo',
-                  fontSize: 12,
-                  lineHeight: 18,
-                  color: '#102a43',
-                }}
-              >
-                {response}
-              </Text>
-            </>
-          )}
-        </View>
-      )}
-    </View>
-  );
-}
-
 export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
   const { authLoading, login, refreshSession } = useAuth();
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -271,6 +209,7 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
       if (screen === 'code')
         return request<Result>('native/code', { ticket, code: code.trim() });
       if (!role) throw new MemberError('Choose your membership type.');
+      if (!mobile.trim()) throw new MemberError('Enter your mobile number.');
       if (!terms || (role === 'guardian' && !guardian))
         throw new MemberError(
           'Please review and tick the required agreements.',
@@ -279,7 +218,7 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
         ticket,
         email: email.trim(),
         name: name.trim(),
-        mobile,
+        mobile: mobile.trim(),
         member_type: role,
         terms,
         newsletter_opt_in: newsletter,
@@ -301,6 +240,11 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
   );
   const first = screen === 'login' || screen === 'options';
   const joining = screen === 'register';
+  const nameLocked = Boolean(joining && pending?.name?.trim());
+  const emailLocked = Boolean(
+    joining &&
+    (pending?.fixed || (pending?.appleRegistration && pending.email?.trim())),
+  );
   if (authLoading)
     return (
       <SafeAreaView edges={lesson ? ['bottom'] : ['top']} style={s.screen}>
@@ -428,12 +372,6 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                     </Text>
                   </Pressable>
                 )}
-                {pending?.diagnostics && (
-                  <AppleFieldCheck
-                    lines={pending.diagnostics}
-                    response={pending.debugResponse}
-                  />
-                )}
                 {groups.map(([heading, items], i) => (
                   <View key={heading} style={{ gap: 8 }}>
                     <View style={s.row}>
@@ -479,21 +417,19 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                     ))}
                   </View>
                 ))}
-                <Text style={s.bold}>Full name</Text>
+                <Text style={s.bold}>
+                  {nameLocked ? 'Full name (read-only)' : 'Full name'}
+                </Text>
                 <TextInput
-                  style={s.input}
+                  style={[s.input, nameLocked && s.readOnly]}
+                  editable={!busy && !nameLocked}
                   autoComplete="name"
                   autoCapitalize="words"
                   placeholder="Your full name"
                   value={name}
                   onChangeText={setName}
                 />
-                <Text style={s.bold}>Mobile number</Text>
-                {pending?.appleRegistration && (
-                  <Text>
-                    Apple doesn’t share your number. Enter it or use AutoFill.
-                  </Text>
-                )}
+                <Text style={s.bold}>Mobile number (required)</Text>
                 <TextInput
                   style={s.input}
                   keyboardType="phone-pad"
@@ -531,15 +467,15 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
             {screen !== 'options' && screen !== 'code' && (
               <>
                 <Text style={s.bold}>
-                  {joining && pending?.fixed ? 'Email (read-only)' : 'Email'}
+                  {emailLocked ? 'Email (read-only)' : 'Email'}
                 </Text>
                 <TextInput
-                  style={s.input}
+                  style={[s.input, emailLocked && s.readOnly]}
                   autoComplete="email"
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"
-                  editable={!busy && !(joining && pending?.fixed)}
+                  editable={!busy && !emailLocked}
                   value={email}
                   onChangeText={setEmail}
                 />
@@ -675,6 +611,7 @@ const s = StyleSheet.create({
     minHeight: 50,
     borderRadius: 9,
   },
+  readOnly: { backgroundColor: '#edf2f5', borderColor: '#c6d1d9' },
   input: {
     borderWidth: 1,
     borderColor: '#8c9eaa',

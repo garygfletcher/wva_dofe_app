@@ -20,7 +20,7 @@
       "backgroundColor": "#1c2643"
     },
     "ios": {
-      "runtimeVersion": "1.0.11-ios-scopes",
+      "runtimeVersion": "1.0.11-ios-registration",
       "supportsTablet": false,
       "bundleIdentifier": "com.gary.fletcher.icon.The-Wartime-Vessels-Association",
       "infoPlist": {
@@ -74,7 +74,6 @@
       "expo-apple-authentication",
       "./plugins/with-ios-pod-minimum.js",
       "./plugins/with-ios-scene.js",
-      "./plugins/with-apple-scopes.js",
       "expo-secure-store"
     ],
     "experiments": {

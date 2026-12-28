@@ -13,12 +13,6 @@ export type Pending = {
   name: string;
   fixed: boolean;
   appleRegistration?: boolean;
-  appleCheck?: {
-    claim: 'missing' | 'empty' | 'invalid' | 'unverified' | 'verified';
-    receivedName: boolean;
-  };
-  diagnostics?: string[];
-  debugResponse?: string;
 };
 export type Result = AuthSession | Pending;
 export class MemberError extends Error {}
@@ -77,45 +71,6 @@ export async function clearAppleDraft() {
   }
 }
 
-// Preserve field names and blank values. Only explicitly safe values may be displayed.
-function debugFields(data: object): unknown {
-  return Object.fromEntries(
-    Object.entries(data).map(([key, value]) => {
-      if (value === null || value === '' || typeof value === 'boolean')
-        return [key, value];
-      if (value === undefined) return [key, '[undefined]'];
-      if (Array.isArray(value)) return [key, value.map(() => '[redacted]')];
-      if (typeof value === 'object') return [key, debugFields(value)];
-      if (key === 'step' && value === 'register') return [key, value];
-      if (
-        key === 'claim' &&
-        ['missing', 'empty', 'invalid', 'unverified', 'verified'].includes(
-          value,
-        )
-      )
-        return [key, value];
-      if (key === 'realUserStatus' && [0, 1, 2].includes(value))
-        return [key, value];
-      if (
-        ['email_verified', 'is_private_email', 'nonce_supported'].includes(
-          key,
-        ) &&
-        ['true', 'false'].includes(value)
-      )
-        return [key, value];
-      if (
-        ['iss', 'aud'].includes(key) &&
-        [
-          'https://appleid.apple.com',
-          'com.gary.fletcher.icon.The-Wartime-Vessels-Association',
-        ].includes(value)
-      )
-        return [key, value];
-      return [key, '[redacted]'];
-    }),
-  );
-}
-
 export async function identify(
   provider: 'apple' | 'google',
 ): Promise<Result | null> {
@@ -159,8 +114,6 @@ export async function identify(
       .join(' ')
       .trim();
     let email = result.email?.trim() || '';
-    const appleName = Boolean(name);
-    const appleEmail = Boolean(email);
     if (result.user) {
       try {
         const previous = JSON.parse(
@@ -194,7 +147,6 @@ export async function identify(
       provider,
       nonce,
       credential: result.identityToken,
-      field_check: true,
       name,
     });
     if ('token' in response) {
@@ -202,54 +154,10 @@ export async function identify(
       return response;
     }
     if (response.step !== 'register') return response;
-    const scopes = result as typeof result & {
-      wvaRequestedName?: boolean;
-      wvaRequestedEmail?: boolean;
-      wvaGrantedName?: boolean;
-      wvaGrantedEmail?: boolean;
-    };
-    const check = response.appleCheck;
-    const claim =
-      check &&
-      ['missing', 'empty', 'invalid', 'unverified', 'verified'].includes(
-        check.claim,
-      )
-        ? check.claim
-        : 'unknown';
-    const present = (value: unknown) => (value ? 'yes' : 'no');
-    const pair = (label: string, n: unknown, e: unknown) =>
-      label + ' — name ' + present(n) + ', email ' + present(e);
-    const flag = (value?: boolean) =>
-      typeof value === 'boolean' ? present(value) : 'unknown';
     // Only the server can mark an email as verified. A local hint stays editable.
     return {
       ...response,
       appleRegistration: true,
-      debugResponse: JSON.stringify(
-        {
-          appleCredential: debugFields(result),
-          wvaResponse: debugFields(response),
-        },
-        null,
-        2,
-      ),
-      diagnostics: [
-        'iOS requested — name ' +
-          flag(scopes.wvaRequestedName) +
-          ', email ' +
-          flag(scopes.wvaRequestedEmail),
-        'Apple authorised this time — name ' +
-          flag(scopes.wvaGrantedName) +
-          ', email ' +
-          flag(scopes.wvaGrantedEmail),
-        pair('Apple to iPhone', appleName, appleEmail),
-        pair('Restored on iPhone', !appleName && name, !appleEmail && email),
-        'Name received by WVA — ' +
-          (check ? present(check.receivedName) : 'unknown'),
-        'Email in signed token — ' + claim,
-        pair('WVA to iPhone', response.name, response.email),
-        pair('Initial form', response.name || name, response.email || email),
-      ],
       name: response.name || name,
       email: response.email || email,
       fixed: Boolean(response.fixed && response.email),
@@ -269,8 +177,11 @@ export async function identify(
   if (result.type !== 'success') return null;
   if (!result.url.startsWith(callback + '?'))
     throw new MemberError('Unexpected sign-in response.');
-  return request<Result>('exchange', {
+  const exchanged = await request<Result>('exchange', {
     verifier,
     code: new URL(result.url).searchParams.get('code'),
   });
+  return 'step' in exchanged && exchanged.step === 'register'
+    ? { ...exchanged, appleRegistration: true }
+    : exchanged;
 }

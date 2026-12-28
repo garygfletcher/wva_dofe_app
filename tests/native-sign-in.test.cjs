@@ -124,7 +124,6 @@ test('iOS binds Apple to the nonce and sends the first-consent name', async () =
         provider: 'apple',
         nonce: 'server-nonce',
         credential: 'apple-token',
-        field_check: true,
         name: 'Test Member',
       },
     ],
@@ -176,91 +175,4 @@ test('Apple registration keeps hints separate from verified fields and other App
   const second = await identify('apple');
   assert.equal(second.name, '');
   assert.equal(second.email, '');
-});
-
-test('Apple diagnostics distinguish a missing email from the server fallback without exposing values', async () => {
-  const apple = {
-    credential: {
-      identityToken: 'private-token',
-      user: 'secret-id',
-      fullName: { givenName: 'Jamie' },
-    },
-    reply: {
-      step: 'register',
-      ticket: 'secret-ticket',
-      name: 'Jamie',
-      email: 'relay@example.org',
-      fixed: true,
-      appleCheck: { claim: 'verified', receivedName: true },
-    },
-  };
-  const { identify } = client('ios', {}, apple);
-  const result = await identify('apple');
-  const report = result.diagnostics.join('\n');
-  assert.match(report, /Apple to iPhone — name yes, email no/);
-  assert.match(report, /signed token — verified/);
-  assert.match(report, /Initial form — name yes, email yes/);
-  assert.doesNotMatch(report, /private-token|Jamie|secret|@/);
-  apple.reply.appleCheck.claim = 'unexpected@example.org';
-  assert.match(
-    (await identify('apple')).diagnostics.join('\n'),
-    /signed token — unknown/,
-  );
-});
-
-test('distinguishes scopes requested on iOS from scopes reported by Apple', async () => {
-  const apple = {
-    credential: {
-      identityToken: 'token',
-      user: 'id',
-      wvaRequestedName: true,
-      wvaRequestedEmail: true,
-      wvaGrantedEmail: false,
-    },
-    reply: {
-      step: 'register',
-      ticket: 'ticket',
-      name: '',
-      email: '',
-      fixed: false,
-    },
-  };
-  const result = await client('ios', {}, apple).identify('apple');
-  assert.equal(result.diagnostics[0], 'iOS requested — name yes, email yes');
-  assert.equal(
-    result.diagnostics[1],
-    'Apple authorised this time — name unknown, email no',
-  );
-});
-
-test('response viewer retains null and empty fields and masks credentials and personal data', async () => {
-  const apple = {
-    credential: {
-      identityToken: 'SECRET.jwt',
-      authorizationCode: 'SECRET.code',
-      user: 'SECRET.id',
-      fullName: { givenName: 'SECRET.name', familyName: null },
-      email: '',
-    },
-    reply: {
-      step: 'register',
-      ticket: 'SECRET.ticket',
-      name: 'SECRET.name',
-      fixed: true,
-      email: 'SECRET@example.org',
-      signedClaims: {
-        email_verified: 'true',
-        sub: 'SECRET.subject',
-        nonce: 'SECRET.nonce',
-        extra: 'SECRET.unknown',
-      },
-    },
-  };
-  const result = await client('ios', {}, apple).identify('apple');
-  assert.doesNotMatch(result.debugResponse, /SECRET/);
-  const data = JSON.parse(result.debugResponse);
-  assert.equal(data.appleCredential.fullName.familyName, null);
-  assert.equal(data.appleCredential.email, '');
-  assert.equal(data.wvaResponse.signedClaims.email_verified, 'true');
-  assert.equal(data.wvaResponse.ticket, '[redacted]');
 });
