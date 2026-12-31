@@ -20,17 +20,18 @@ export class MemberError extends Error {}
 export async function request<T>(
   action: string,
   body: Record<string, unknown> = {},
+  multipart?: FormData,
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const timer = setTimeout(() => controller.abort(), multipart ? 120000 : 25000);
   try {
     const response = await fetch(API_BASE_URL + '/login/' + action, {
       method: 'POST',
       headers: {
         Accept: 'application/json',
-        'Content-Type': 'application/json',
+        ...(multipart ? {} : {'Content-Type': 'application/json'}),
       },
-      body: JSON.stringify(body),
+      body: multipart ?? JSON.stringify(body),
       redirect: 'error',
       signal: controller.signal,
     });

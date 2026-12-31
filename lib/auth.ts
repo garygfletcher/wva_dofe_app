@@ -1,3 +1,5 @@
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '@/lib/api';
 
@@ -14,7 +16,7 @@ export type AuthUser = {
   user_type?: string | null;
   is_admin?: boolean | null;
   role_id?: number | null;
-  roles?: Array<string | { name?: string | null }>;
+  roles?: (string | { name?: string | null })[];
 };
 
 export type AuthSession = {
@@ -75,27 +77,42 @@ export async function loginWithApi(payload: LoginPayload): Promise<AuthSession> 
   return { user, token };
 }
 
+const secureKey = 'wva_session_v2';
+
 export async function saveAuthSession(session: AuthSession): Promise<void> {
-  await AsyncStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  if (Platform.OS === 'web') {
+    await AsyncStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+    return;
+  }
+  // Keep only an installation marker outside Keychain. iOS may retain keys after uninstall.
+  const { id, name, email, member_type, phone } = session.user;
+  const payload = JSON.stringify({ user: { id, name, email, member_type, phone }, token: session.token });
+  await SecureStore.setItemAsync(secureKey, payload, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
+  await AsyncStorage.setItem(AUTH_SESSION_KEY, 'secure-v2');
 }
 
 export async function getAuthSession(): Promise<AuthSession | null> {
-  const raw = await AsyncStorage.getItem(AUTH_SESSION_KEY);
+  const local = await AsyncStorage.getItem(AUTH_SESSION_KEY);
+  if (!local) return null;
+  const secure = local === 'secure-v2';
+  const raw = secure ? await SecureStore.getItemAsync(secureKey) : local;
   if (!raw) return null;
-
+  let session: AuthSession;
   try {
-    const parsed = JSON.parse(raw) as AuthSession;
-    if (!parsed?.token || !parsed?.user?.id) {
-      return null;
-    }
-    return parsed;
+    session = JSON.parse(raw);
   } catch {
     return null;
   }
+  if (!session?.token || !session?.user?.id) return null;
+  if (!secure && Platform.OS !== 'web') await saveAuthSession(session);
+  return session;
 }
 
 export async function clearAuthSession(): Promise<void> {
   await AsyncStorage.removeItem(AUTH_SESSION_KEY);
+  if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(secureKey);
 }
 
 const ADMIN_ROLE_VALUES = new Set(['director']);

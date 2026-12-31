@@ -20,6 +20,7 @@ import { Alert, Platform } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { GamesProvider, useGames } from '@/contexts/games-context';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -32,12 +33,13 @@ export const unstable_settings = {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootNavigator />
+      <GamesProvider><RootNavigator /></GamesProvider>
     </AuthProvider>
   );
 }
 
 function RootNavigator() {
+  const { visible } = useGames();
   const colorScheme = useColorScheme();
   const { authLoading } = useAuth();
   useEffect(() => {
@@ -117,9 +119,15 @@ function RootNavigator() {
   return (
     <SafeAreaProvider>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <Stack>
+        <Stack screenOptions={{ orientation: 'portrait' }}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Protected guard={visible}>
+            <Stack.Screen name="game" options={{
+              headerShown: false, orientation: 'landscape', gestureEnabled: false,
+              navigationBarHidden: true, animation: 'fade',
+            }} />
+          </Stack.Protected>
           <Stack.Screen
             name="news/[slug]"
             options={{

@@ -94,7 +94,7 @@ function MemberCourse({home}: {home:boolean}) {
           <Text style={styles.summaryText}>{course.progress.completed_weeks} of {course.progress.total_weeks} weeks completed • {course.progress.percent}%</Text>
           <Text style={styles.summaryText}>{course.progress.minutes_spent} minutes recorded</Text>
         </View>}
-        {!course.guardian_approved && <View style={styles.notice}><Text style={styles.body}>You can read the lessons now. Your guardian’s verification must be approved before you can save progress.</Text><Pressable onPress={() => open('dashboard')}><Text style={styles.link}>View guardian verification</Text></Pressable></View>}
+        {session?.user.member_type === 'sea_skills_participant' && !course.guardian_approved && <View style={styles.notice}><Text style={styles.body}>You can read the lessons now. Your guardian’s verification must be approved before you can save progress.</Text><Pressable onPress={() => router.push('/family')}><Text style={styles.link}>View guardian verification</Text></Pressable></View>}
         {home && <View style={styles.notice}>
           <Text style={styles.cardTitle}>Your assessor report and certificate</Text>
           <Text style={styles.body}>{course.certificate.days_remaining === null ? 'Your countdown will appear when you start the course.' : course.certificate.days_remaining > 0 ? `Contact us for your assessor report and certificate of completion in ${course.certificate.days_remaining} days.` : 'Your course completion date has arrived. Contact us to request your report and certificate.'}</Text>

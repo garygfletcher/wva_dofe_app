@@ -1,3 +1,7 @@
+import BoatFields from '@/components/fleet/boat-fields';
+import {emptyBoat,boatPayload,photoBody} from '@/lib/fleet';
+import { router } from 'expo-router';
+import BirthDatePicker, { calendarDate } from './birth-date-picker';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -112,6 +116,9 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
   const [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
     [name, setName] = useState('');
+  const [familyEmail, setFamilyEmail] = useState('');
+  const [boat,setBoat]=useState(emptyBoat);
+  const [birthDate, setBirthDate] = useState<Date | null>(null);
   const [mobile, setMobile] = useState(''),
     [role, setRole] = useState(''),
     [code, setCode] = useState('');
@@ -145,6 +152,9 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
     setName('');
     setEmail('');
     setMobile('');
+    setBirthDate(null);
+    setFamilyEmail('');
+    setBoat(emptyBoat());
     setRole('');
     setCode('');
     setPassword('');
@@ -165,6 +175,12 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
         await saveAuthSession(result);
         await clearAppleDraft();
         await refreshSession();
+        if ((screen === 'register' || screen === 'code') &&
+            (result.user.member_type === 'guardian' || result.user.member_type === 'sea_skills_participant')) {
+          router.push('/family');
+        } else if ((screen === 'register' || screen === 'code') && result.user.member_type === 'custodian') {
+          router.push('/fleet');
+        }
         return;
       }
       if (!('step' in result) || !result.ticket)
@@ -209,22 +225,37 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
       if (screen === 'code')
         return request<Result>('native/code', { ticket, code: code.trim() });
       if (!role) throw new MemberError('Choose your membership type.');
+      if (!birthDate) throw new MemberError('Choose your date of birth.');
       if (!mobile.trim()) throw new MemberError('Enter your mobile number.');
       if (!terms || (role === 'guardian' && !guardian))
         throw new MemberError(
           'Please review and tick the required agreements.',
         );
-      return request<Result>('native/register', {
+      const contact = familyEmail.trim().toLowerCase();
+      const familyField = role === 'guardian' ? 'student_email' : role === 'sea_skills_participant' ? 'guardian_email' : null;
+      if (familyField && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact))
+        throw new MemberError(role === 'guardian' ? 'Enter the student’s email address.' : 'Enter your parent or guardian’s email address.');
+      if (familyField && contact === email.trim().toLowerCase())
+        throw new MemberError('The student and their parent or guardian need different email addresses.');
+      let vessel = {};
+      if(role==='custodian'){
+        try{vessel=boatPayload(boat)}catch(error){throw new MemberError((error as Error).message)}
+      }
+      const details = {
+        ...vessel,
+        ...(familyField ? { [familyField]: contact } : {}),
         ticket,
         email: email.trim(),
         name: name.trim(),
         mobile: mobile.trim(),
+        date_of_birth: calendarDate(birthDate),
         member_type: role,
         terms,
         newsletter_opt_in: newsletter,
         guardian_content_acknowledgement: guardian,
         ...(!pending ? { password } : {}),
-      });
+      };
+      return request<Result>('native/register',details,role==='custodian'&&boat.photo?photoBody(details,'boat_photo'):undefined);
     });
   const policy = (path: string, label: string) => (
     <Pressable
@@ -297,6 +328,7 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                 <Text style={s.link}>‹ Back to sign in</Text>
               </Pressable>
             )}
+            {first && <Pressable disabled={busy} accessibilityRole="button" onPress={()=>router.push('/join-crew')}><Text style={s.link}>Invited to a boat? Join a crew</Text></Pressable>}
             {first && !settings && !busy && !!error && (
               <Pressable
                 onPress={() =>
@@ -394,6 +426,7 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                         accessibilityRole="radio"
                         accessibilityState={{ checked: role === key }}
                         onPress={() => {
+                          if (key !== role) setFamilyEmail('');
                           setRole(key);
                           setGuardian(false);
                         }}
@@ -417,6 +450,9 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                     ))}
                   </View>
                 ))}
+                {role==='custodian'&&<BoatFields busy={busy} boat={boat} change={setBoat}/>}
+                {role === 'guardian' && <Text style={s.copy}>Next, record a short verification video. Once a director approves it, confirm the student’s details and consent to send their invitation.</Text>}
+                {role === 'sea_skills_participant' && <Text style={s.copy}>Use your own details. After joining, confirm your parent or guardian’s details and complete verification together.</Text>}
                 <Text style={s.bold}>
                   {nameLocked ? 'Full name (read-only)' : 'Full name'}
                 </Text>
@@ -429,6 +465,7 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                   value={name}
                   onChangeText={setName}
                 />
+                <BirthDatePicker value={birthDate} onChange={setBirthDate} disabled={busy} />
                 <Text style={s.bold}>Mobile number (required)</Text>
                 <TextInput
                   style={s.input}
@@ -467,7 +504,7 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
             {screen !== 'options' && screen !== 'code' && (
               <>
                 <Text style={s.bold}>
-                  {emailLocked ? 'Email (read-only)' : 'Email'}
+                  {joining && role === 'guardian' ? 'Your email address' : joining && role === 'sea_skills_participant' ? 'Your student email' : 'Email'}{emailLocked ? ' (read-only)' : ''}
                 </Text>
                 <TextInput
                   style={[s.input, emailLocked && s.readOnly]}
@@ -481,6 +518,15 @@ export default function MemberSignIn({ lesson = false }: { lesson?: boolean }) {
                 />
                 {joining && pending?.appleRegistration && !pending.fixed && (
                   <Text>We’ll send a code to verify this email address.</Text>
+                )}
+                {joining && (role === 'guardian' || role === 'sea_skills_participant') && (
+                  <>
+                    <Text style={s.bold}>{role === 'guardian' ? 'Student’s email address' : 'Parent or guardian’s email address'}</Text>
+                    <TextInput style={s.input} autoComplete="off" autoCapitalize="none" autoCorrect={false}
+                      keyboardType="email-address" editable={!busy} maxLength={255}
+                      accessibilityLabel={role === 'guardian' ? 'Student email' : 'Parent or guardian email'}
+                      value={familyEmail} onChangeText={setFamilyEmail} />
+                  </>
                 )}
                 {(!joining || !pending) && (
                   <>

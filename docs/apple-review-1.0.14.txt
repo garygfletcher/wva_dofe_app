@@ -1,0 +1,43 @@
+WVA 1.0.14
+
+Use My Account, choose Sign in and enter the email and password in the App Review sign-in fields. Use email sign-in, without Apple or Google. No verification code is needed.
+
+The review account has beta access to Games. The directors have kept the games switched off for the general public during testing. The Games tab appears after sign-in. On first launch it may still be labelled Explore until the app update loads. Home, Activities, News, Help and Account remain available.
+
+In Games, select a game and turn the phone to landscape. The games are hosted by WVA and run in the app. Each game saves the latest chapter, difficulty and boat to the signed-in account when a chapter starts. Close with the X and open the game again to resume from the start of that chapter.
+
+The games are historical maritime missions for ages 12 and over under WVA policy. They include wartime combat, gunfire, air raids, explosions and accounts of loss of life. WVA checks the date of birth on the account.
+
+For the web versions, sign in at https://www.wartimevessels.org/login in the same browser with the review account before opening the links. The website and app have separate sign-in sessions.
+
+Operation Dynamo — Dunkirk, 1940
+Take the little ships to the beaches and bring the soldiers home.
+https://www.wartimevessels.org/immersive/ww2/game/operation-dynamo
+
+Churchill’s Pirates — Ramsgate, 1939 to 1944
+Hunt mines, fight fires and rescue crews with the Royal Naval Patrol Service.
+https://www.wartimevessels.org/immersive/ww2/game/churchills-pirates
+
+Coastal Forces — D-Day, June 1944
+Hunt a U-boat, then mark the way to Omaha Beach in HDML 1387.
+https://www.wartimevessels.org/immersive/ww2/game/coastal-forces
+
+Arctic Convoy — The Barents Sea, 1943
+Command HMS Belfast. Choose which ship hunts each U-boat, and how she attacks.
+https://www.wartimevessels.org/immersive/ww2/game/arctic-convoy
+
+RAF at Sea — 1939 and 1942
+Meet a flying boat in a tender, then race a Whaleback to seven airmen.
+https://www.wartimevessels.org/immersive/ww2/game/raf-at-sea
+
+The Army Afloat — 1940 to 1944
+Five Army boats, from the Norfolk Broads to the D-Day beaches.
+https://www.wartimevessels.org/immersive/ww2/game/the-army-afloat
+
+Upper Thames Patrol — The Thames, 1940 to 1944
+Guard the river, mend the wire and take two princesses to the lock.
+https://www.wartimevessels.org/immersive/ww2/game/upper-thames-patrol
+
+Boats in the Blitz — London, December 1940
+Save St Paul’s with the fireboat Massey Shaw. Then fly out to meet an Atlantic convoy.
+https://www.wartimevessels.org/immersive/ww2/game/boats-in-the-blitz

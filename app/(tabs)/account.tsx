@@ -19,6 +19,17 @@ export default function AccountScreen(){
  return <SafeAreaView style={s.screen} edges={['top']}><ScrollView contentContainerStyle={s.content}>
  <View style={s.heading}><View style={s.avatar}><Ionicons name="person-outline" size={28} color="#102a43"/></View><View style={{flex:1,gap:4}}><Text style={s.title}>My Account</Text><Text style={s.body}>Your details and WVA membership</Text></View></View>
  <View style={s.card}><Text style={s.cardTitle}>Your details</Text><Text style={s.label}>NAME</Text><Text selectable style={s.value}>{session?.user.name||'-'}</Text><Text style={s.label}>EMAIL</Text><Text selectable style={s.value}>{session?.user.email||'-'}</Text></View>
+ {(session.user.member_type === 'guardian' || session.user.member_type === 'sea_skills_participant') &&
+   <View style={s.card}>
+     <Text style={s.cardTitle}>DofE access</Text>
+     <Text style={s.body}>{session.user.member_type === 'guardian' ? 'Verify your identity, invite students and check invitations.' : 'Add your guardian or check their approval status.'}</Text>
+     <Pressable accessibilityRole="button" style={s.primary} onPress={() => router.push('/family')}>
+       <Ionicons name="people-outline" size={22} color="white"/>
+       <Text style={s.primaryText}>{session.user.member_type === 'guardian' ? 'Manage student access' : 'Guardian verification'}</Text>
+     </Pressable>
+   </View>}
+ {session.user.member_type==='custodian'&&<View style={s.card}><Text style={s.cardTitle}>My fleet</Text><Text style={s.body}>Add a boat, edit vessel details, upload photos or invite crew.</Text><Pressable style={s.primary} accessibilityRole="button" onPress={()=>router.push('/fleet')}><Text style={s.primaryText}>Manage my fleet</Text></Pressable></View>}
+ <Pressable accessibilityRole="button" onPress={()=>router.push('/join-crew')}><Text style={s.link}>Join a crew by invitation</Text></Pressable>
  <WalletCard/>
  <View style={s.card}><Text style={s.cardTitle}>Get in touch</Text><Text style={s.body}>A question about your membership or a lesson? We’re here to help.</Text><Pressable accessibilityRole="button" onPress={()=>router.push('/contact')} style={s.primary}><Ionicons name="chatbubbles-outline" size={22} color="white"/><Text style={s.primaryText}>Contact us</Text><Ionicons name="arrow-forward" size={20} color="white"/></Pressable><Pressable accessibilityRole="link" accessibilityLabel="Email signals at wartimevessels.org" style={s.row} onPress={()=>void openExternal('mailto:signals@wartimevessels.org')}><Ionicons name="mail-outline" size={22} color="#937039"/><Text style={s.link}>signals@wartimevessels.org</Text></Pressable></View>
  <View style={s.card}><Text style={s.cardTitle}>Policies and support</Text>{[{title:'Privacy policy',description:'How we look after your information',path:'/privacy',icon:'shield-checkmark-outline' as const},{title:'Complaints process',description:'Our policy register and complaints information',path:'/policies/policy-register',icon:'document-text-outline' as const}].map(item=><Pressable key={item.path} accessibilityRole="link" accessibilityLabel={`${item.title}, opens website`} style={s.row} onPress={()=>void openExternal(WEBSITE_ORIGIN+item.path)}><Ionicons name={item.icon} size={24} color="#937039"/><View style={{flex:1,gap:4}}><Text style={s.link}>{item.title}</Text><Text style={s.small}>{item.description}</Text></View><Ionicons name="open-outline" size={18} color="#526375"/></Pressable>)}</View>

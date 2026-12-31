@@ -50,8 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const load = async () => {
-      await refreshSession();
-      setAuthLoading(false);
+      try {
+        await refreshSession();
+      } catch {
+        setSession(null);
+      } finally {
+        setAuthLoading(false);
+      }
     };
 
     void load();
@@ -67,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     const token = session?.token;
-    await clearAuthSession();
+    await clearAuthSession().catch(() => undefined);
     lastRegisteredExpoTokenRef.current = null;
     setSession(null);
     if (token) await revokeAuthSession(token).catch(() => undefined);

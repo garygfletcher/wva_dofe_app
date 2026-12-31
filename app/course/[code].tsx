@@ -16,7 +16,7 @@ export default function LessonScreen() {
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
   useEffect(() => {
-    if (!session?.token || !code || !['dashboard','introduction'].includes(code)) return;
+    if (!session?.token || !code || code !== 'introduction') return;
     let active = true;
     setLaunch(null); setError('');
     launchCourse(session.token, code, help_week).then(value => { if(active) setLaunch(value); }).catch(async error => {
@@ -32,9 +32,10 @@ export default function LessonScreen() {
     <Stack.Screen options={{ title:'Sea Skills', headerBackVisible:false, headerLeft:()=><Pressable hitSlop={12} onPress={()=>router.dismissTo('/(tabs)/explore')}><Text style={{fontSize:17,color:'#102a43'}}>‹ Activities</Text></Pressable> }} />
     <MemberSignIn lesson />
   </>;
+  if (code === 'dashboard') return <Redirect href="/family" />;
   if (code === 'contact') return <Redirect href={{pathname:'/contact',params:{help_week:help_week||''}}} />;
   return <SafeAreaView style={{flex:1,backgroundColor:'#f3ead6'}} edges={['bottom']}>
     <Stack.Screen options={{title:'Sea Skills',headerStyle:{backgroundColor:'#f3ead6'},headerTintColor:'#102a43',headerShadowVisible:false,headerTitleStyle:{fontWeight:'700'},headerBackVisible:false,gestureEnabled:false,headerLeft:() => <Pressable accessibilityRole="button" accessibilityLabel="Back to Activities" hitSlop={12} onPress={() => router.dismissTo('/(tabs)/explore')} style={{paddingVertical:8,paddingRight:16}}><Text style={{fontSize:17,color:'#102a43'}}>‹ Activities</Text></Pressable>}} />
-    {!['dashboard','introduction'].includes(code) ? <NativeLesson code={code} token={session.token} /> : launch ? <CourseBrowser key={`${code}-${attempt}`} launch={launch} onRetry={retry} onSessionExpired={() => {void logout();}} /> : error ? <View style={{padding:24,gap:20}}><Text>{error}</Text><Pressable onPress={retry}><Text style={{fontSize:18,color:'#102a43'}}>Try again</Text></Pressable></View> : <ActivityIndicator style={{flex:1}} size="large" color="#102a43" />}
+    {code !== 'introduction' ? <NativeLesson code={code} token={session.token} /> : launch ? <CourseBrowser key={`${code}-${attempt}`} launch={launch} onRetry={retry} onSessionExpired={() => {void logout();}} /> : error ? <View style={{padding:24,gap:20}}><Text>{error}</Text><Pressable onPress={retry}><Text style={{fontSize:18,color:'#102a43'}}>Try again</Text></Pressable></View> : <ActivityIndicator style={{flex:1}} size="large" color="#102a43" />}
   </SafeAreaView>;
 }

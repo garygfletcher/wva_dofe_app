@@ -2,8 +2,8 @@
   "expo": {
     "name": "WVA",
     "slug": "wva",
-    "version": "1.0.11",
-    "orientation": "portrait",
+    "version": "1.0.14",
+    "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "thewartimevesselsassociation",
     "userInterfaceStyle": "automatic",
@@ -11,21 +11,19 @@
     "updates": {
       "url": "https://u.expo.dev/5d61cd7a-abfa-4dbc-8b0c-7cc6bd199bde"
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.14-explore",
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#1c2643"
     },
     "ios": {
-      "runtimeVersion": "1.0.11-ios-registration",
+      "runtimeVersion": "1.0.14-ios-explore",
       "supportsTablet": false,
       "bundleIdentifier": "com.gary.fletcher.icon.The-Wartime-Vessels-Association",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "Record your course presentation or test your microphone when you choose to.",
+        "NSMicrophoneUsageDescription": "Record sound for guardian verification, your presentation or a microphone test.",
         "NSCameraUsageDescription": "Record guardian verification or add a course evidence photo when you choose to."
       },
       "usesAppleSignIn": true
@@ -52,6 +50,11 @@
     "plugins": [
       "expo-router",
       "expo-video",
+      ["expo-camera", {
+        "cameraPermission": "Record a guardian verification video when you choose to.",
+        "microphonePermission": "Record sound for guardian verification, your presentation or a microphone test.",
+        "recordAudioAndroid": true
+      }],
       [
         "expo-notifications",
         {
@@ -62,7 +65,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Record your course presentation or test your microphone when you choose to."
+          "microphonePermission": "Record sound for guardian verification, your presentation or a microphone test."
         }
       ],
       [
