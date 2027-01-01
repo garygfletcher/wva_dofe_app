@@ -1,12 +1,12 @@
 
 import {useRef,useState} from 'react';
-import {Alert,Linking,Keyboard,Platform,ScrollView,Text,TextInput,View,StyleSheet,Pressable,ActivityIndicator} from 'react-native';
+import {Alert,Keyboard,Platform,ScrollView,Text,TextInput,View,StyleSheet,Pressable,ActivityIndicator} from 'react-native';
 import {Stack,router,useLocalSearchParams} from 'expo-router';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {usePreventRemove,useNavigation} from '@react-navigation/native';
 import {Ionicons} from '@expo/vector-icons';
 import {useAuth} from '@/contexts/auth-context';
-import {API_BASE_URL} from '@/lib/api';
+import {sendContact} from '@/lib/contact';
 const requestId=()=> 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.floor(Math.random()*16);return(c==='x'?r:(r&3)|8).toString(16)});
 export default function ContactScreen(){
  const {session}=useAuth();
@@ -24,17 +24,22 @@ export function ContactForm({tab=false}:{tab?:boolean}){
   if(pending.current)return;
   if(Platform.OS==='ios')Keyboard.dismiss();
   if(!name.trim()||!email.trim()||!subject.trim()||!message.trim()){setError('Please complete all four fields.');return}
-  if(!session){
-    const text=message.trim()+'\n\n'+name.trim()+'\n'+email.trim();
-    try{await Linking.openURL('mailto:signals@wartimevessels.org?subject='+encodeURIComponent(subject.trim())+'&body='+encodeURIComponent(text))}
-    catch{setError('No email app available. Sign in to send directly or email signals@wartimevessels.org.')}
-    return;
-  }
-  pending.current=true;setBusy(true);setError('');
-  const body=JSON.stringify({name:name.trim(),email:email.trim(),subject:subject.trim(),message:message.trim()});
+  pending.current=true;
+  setBusy(true);
+  setError('');
+  const fields={name:name.trim(),email:email.trim(),subject:subject.trim(),message:message.trim()};
+  const body=JSON.stringify(fields);
   if(payload.current!==body){id.current=requestId();payload.current=body}
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),30000);
-  try{const response=await fetch(`${API_BASE_URL}/contact`,{method:'POST',signal:controller.signal,headers:{Authorization:`Bearer ${session.token}`,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({...JSON.parse(body),request_id:id.current})});const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(response.status===401?'Your sign-in has expired. Sign in again before sending.':response.status===429?'Please wait a minute before trying again.':Object.values(data?.errors||{}).flat().join('\n')||data?.message||'Unable to send your message. Please try again.');setSent(true)}catch(e){setError(e instanceof Error&&e.name!=='AbortError'?e.message:'Could not confirm delivery. Your message is still here; retrying will not send it twice.')}finally{clearTimeout(timer);setBusy(false);pending.current=false}
+  try {
+    await sendContact(fields,id.current,session?.token);
+    setSent(true);
+  } catch(e) {
+    setError(e instanceof Error && e.name!=='AbortError' && !(e instanceof TypeError)
+      ? e.message : 'Could not confirm delivery. Your message is still here. Check your connection and try again.');
+  } finally {
+    setBusy(false);
+    pending.current=false;
+  }
  };
  return <SafeAreaView style={s.screen} edges={tab?['top']:['bottom']}>{!tab&&<Stack.Screen options={{title:'Contact us',headerBackTitle:'Back'}}/>}
  <ScrollView
@@ -49,7 +54,7 @@ export function ContactForm({tab=false}:{tab?:boolean}){
  {[{label:'Your name',value:name,change:setName,max:255},{label:'Email address',value:email,change:setEmail,max:255},{label:'Subject',value:subject,change:setSubject,max:255},{label:'Message',value:message,change:setMessage,max:10000}].map(f=><View key={f.label} style={{gap:8}}><Text style={s.label}>{f.label}</Text><TextInput accessibilityLabel={f.label} value={f.value} onChangeText={f.change} editable={!busy} maxLength={f.max} multiline={f.label==='Message'}
    scrollEnabled={Platform.OS!=='ios'||f.label!=='Message'}
    keyboardType={f.label==='Email address'?'email-address':'default'} autoCapitalize={f.label==='Email address'?'none':'sentences'} autoCorrect={f.label!=='Email address'} style={[s.input,f.label==='Message'&&{minHeight:170,textAlignVertical:'top'}]}/></View>)}
- {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}<Text style={s.note}>{session?'Your message and contact details will be sent to the WVA team so we can respond.':'As a guest, you can review and send this message in your email app. Sign in to send directly from WVA.'}</Text><Pressable accessibilityRole="button" accessibilityState={{disabled:busy}} disabled={busy} style={[s.button,busy&&{opacity:0.65}]} onPress={()=>void send()}>{busy?<ActivityIndicator color="white"/>:<><Ionicons name="send-outline" size={20} color="white"/><Text style={s.buttonText}>{session?'Send message':'Open email draft'}</Text></>}</Pressable>
+ {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}<Text style={s.note}>Your message and contact details will be sent to the WVA team so we can respond.</Text><Pressable accessibilityRole="button" accessibilityState={{disabled:busy}} disabled={busy} style={[s.button,busy&&{opacity:0.65}]} onPress={()=>void send()}>{busy?<ActivityIndicator color="white"/>:<><Ionicons name="send-outline" size={20} color="white"/><Text style={s.buttonText}>Send message</Text></>}</Pressable>
  </>}
  </ScrollView></SafeAreaView>
 }
