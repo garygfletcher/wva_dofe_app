@@ -1,11 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Pressable,RefreshControl,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {Linking,Pressable,RefreshControl,ScrollView,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Image} from 'expo-image';
 import {Ionicons} from '@expo/vector-icons';
 import {router,useFocusEffect} from 'expo-router';
 import {useAuth} from '@/contexts/auth-context';
-import {fetchCourse,Course} from '@/lib/course';
+import {fetchCourse,Course,WEBSITE_ORIGIN} from '@/lib/course';
 import {fetchNewsStories,NewsStory} from '@/lib/news-stories';
 import {subscribeTabRefresh} from '@/lib/tab-refresh';
 export default function HomeScreen(){
@@ -15,8 +15,25 @@ export default function HomeScreen(){
 function HomeContent(){
  const {session}=useAuth();const [course,setCourse]=useState<Course|null>(null),[news,setNews]=useState<NewsStory[]>([]),[loading,setLoading]=useState(false),[newsError,setNewsError]=useState(false);const seq=useRef(0);
  const {width}=useWindowDimensions();const cardWidth=Math.min(340,Math.max(220,width-72)),cardStep=cardWidth+14;const carousel=useRef<ScrollView>(null);const [newsIndex,setNewsIndex]=useState(0);
+ const [events,setEvents]=useState<NewsStory[]>([]);
+ const [eventsError,setEventsError]=useState(false);
  const student=session?.user.member_type==='sea_skills_participant';
- const load=useCallback(async()=>{const n=++seq.current;setLoading(true);const [stories,progress]=await Promise.allSettled([fetchNewsStories({perPage:8}),student&&session?.token?fetchCourse(session.token):Promise.resolve(null)]);if(n!==seq.current)return;setNewsError(stories.status==='rejected');if(stories.status==='fulfilled')setNews(stories.value.items);if(progress.status==='fulfilled')setCourse(progress.value);setLoading(false)},[session?.token,student]);
+ const load=useCallback(async()=>{
+   const n=++seq.current;
+   setLoading(true);
+   const [stories,dates,progress]=await Promise.allSettled([
+     fetchNewsStories({section:'news',perPage:8}),
+     fetchNewsStories({section:'events',perPage:6}),
+     student&&session?.token?fetchCourse(session.token):Promise.resolve(null),
+   ]);
+   if(n!==seq.current)return;
+   setNewsError(stories.status==='rejected');
+   setEventsError(dates.status==='rejected');
+   if(stories.status==='fulfilled')setNews(stories.value.items);
+   if(dates.status==='fulfilled')setEvents(dates.value.items);
+   if(progress.status==='fulfilled')setCourse(progress.value);
+   setLoading(false);
+ },[session?.token,student]);
  useFocusEffect(useCallback(()=>{void load();return()=>{seq.current++}},[load]));useEffect(()=>subscribeTabRefresh('index',()=>void load()),[load]);
  const next=course?.lessons.find(l=>l.status!=='complete');
  return <SafeAreaView edges={['top']} style={s.screen}><ScrollView contentContainerStyle={s.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={()=>void load()}/>}>
@@ -34,6 +51,23 @@ function HomeContent(){
  {news.length>1&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Pressable accessibilityRole="button" accessibilityLabel="Previous news story" disabled={newsIndex===0} style={[s.iconButton,{opacity:newsIndex===0?0.3:1}]} onPress={()=>{const i=Math.max(0,newsIndex-1);setNewsIndex(i);carousel.current?.scrollTo({x:i*cardStep,animated:true})}}><Ionicons name="chevron-back" size={20} color="#102a43"/></Pressable><Text accessibilityLiveRegion="polite" style={s.small}>{newsIndex+1} of {news.length}</Text><Pressable accessibilityRole="button" accessibilityLabel="Next news story" disabled={newsIndex===news.length-1} style={[s.iconButton,{opacity:newsIndex===news.length-1?0.3:1}]} onPress={()=>{const i=Math.min(news.length-1,newsIndex+1);setNewsIndex(i);carousel.current?.scrollTo({x:i*cardStep,animated:true})}}><Ionicons name="chevron-forward" size={20} color="#102a43"/></Pressable></View>}
  </View>:<Text style={s.body}>{newsError?'News couldn’t load. Pull down to try again.':'Look out for news and stories from the WVA here.'}</Text>}
 
+ <View style={s.headingRow}>
+   <Text style={s.title}>Events</Text>
+   <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(WEBSITE_ORIGIN+'/events')}>
+     <Text style={s.link}>All events →</Text>
+   </Pressable>
+ </View>
+ {events.map(event=><Pressable key={event.id} accessibilityRole="button" style={s.learning}
+   onPress={()=>router.push({pathname:'/news/[slug]',params:{slug:event.slug}})}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+     <Ionicons name="calendar-outline" size={20} color="#75431e"/>
+     <Text style={[s.link,{flex:1}]}>{event.event_dates}</Text>
+   </View>
+   <Text style={s.tileTitle}>{event.title}</Text>
+   {!!event.event_location&&<Text style={s.body}>{event.event_location}</Text>}
+   <Text style={s.link}>Event details →</Text>
+ </Pressable>)}
+ {!events.length&&!loading&&<Text style={s.body}>{eventsError?'Events couldn’t load. Pull down to try again.':'No upcoming dates have been announced yet.'}</Text>}
  <View style={s.footer}><Ionicons name="water-outline" size={28} color="#937039"/><Text style={s.small}>Remembering the people. Preserving the stories.</Text></View>
  </ScrollView></SafeAreaView>
 }

@@ -67,7 +67,8 @@ export default function NewsStoryScreen() {
               )}
               <Text style={styles.kicker}>{normalizeNewsCategory(story.category).label ?? 'News story'}</Text>
               <Text style={styles.title}>{story.title}</Text>
-              <Text style={styles.meta}>{formatDate(story.published_at)}</Text>
+              <Text style={styles.meta}>{story.event_dates || formatDate(story.published_at)}</Text>
+              {!!story.event_location && <Text style={styles.meta}>{story.event_location}</Text>}
 
               {showExcerpt && <Text style={styles.excerpt}>{story.excerpt?.replace(/<[^>]*>/g,'')}</Text>}
               {!!story.body && <RenderHtml contentWidth={width-80} source={{html:story.body,baseUrl:WEBSITE_ORIGIN}} enableCSSInlineProcessing={false} ignoredDomTags={['script','style','iframe','form']} baseStyle={{fontSize:16,lineHeight:26,color:'#475569'}} tagsStyles={{p:{marginTop:0,marginBottom:16},h2:{fontSize:22,lineHeight:28,color:'#102a43'},h3:{fontSize:20,lineHeight:26,color:'#102a43'},a:{color:'#102a43',textDecorationLine:'underline'},li:{marginBottom:8},img:{borderRadius:12}}} renderersProps={{a:{onPress:(_event,href)=>void openLink(href)}}}/>}

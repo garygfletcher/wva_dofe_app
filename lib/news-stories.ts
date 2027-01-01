@@ -12,6 +12,8 @@ export type NewsStory = {
   tags: string[] | null;
   image_url: string | null;
   video_url: string | null;
+  event_dates?: string | null;
+  event_location?: string | null;
   published_at: string | null;
   category: NewsCategory | null;
 };
@@ -32,6 +34,7 @@ export type NewsListMeta = {
 };
 
 export type FetchNewsStoriesInput = {
+  section?: 'news' | 'events';
   category?: string | null;
   page?: number;
   perPage?: number;
@@ -54,6 +57,7 @@ export type CreateAdminNewsStoryInput = {
 export async function fetchNewsStories(input: FetchNewsStoriesInput = {}) {
   const params = new URLSearchParams();
 
+  if (input.section) params.set('section', input.section);
   if (input.category) {
     params.set('category', input.category);
   }
