@@ -24,19 +24,28 @@ function setup(data) {
 
 test('guest catalogue has no credentials and member catalogue uses the current token', async () => {
   const api = setup({ visible: true, games: [{ chapter: 3 }] });
-  await api.catalogue();
+  const guest = await api.catalogue();
+  assert.equal(guest.canPlay, false);
+  assert.equal(guest.betaOnly, false);
   assert.equal(api.calls[0].url, origin + '/api/games/catalogue');
   assert.equal(api.calls[0].headers.Authorization, undefined);
   assert.equal(api.calls[0].credentials, 'omit');
-  assert.equal((await api.catalogue('member')).games[0].chapter, 3);
+  const member = await api.catalogue('member');
+  assert.equal(member.canPlay, true);
+  assert.equal(member.games[0].chapter, 3);
   assert.equal(api.calls[1].url, origin + '/api/games');
   assert.equal(api.calls[1].headers.Authorization, 'Bearer member');
 });
 
-test('Games stays hidden unless explicitly enabled', async () => {
+test('Previews stay available but play requires explicit access', async () => {
   for (const visible of [undefined, false, 'false', 1]) {
     const api = setup({ visible, games: [{}] });
-    assert.equal((await api.catalogue()).visible, false);
+    for (const token of [undefined, 'member']) {
+      const result = await api.catalogue(token);
+      assert.equal(result.canPlay, false);
+      assert.equal(result.betaOnly, true);
+      assert.equal(result.games.length, 1);
+    }
   }
 });
 

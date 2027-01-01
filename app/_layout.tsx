@@ -39,7 +39,7 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { visible } = useGames();
+  const { canPlay } = useGames();
   const colorScheme = useColorScheme();
   const { authLoading } = useAuth();
   useEffect(() => {
@@ -122,7 +122,7 @@ function RootNavigator() {
         <Stack screenOptions={{ orientation: 'portrait' }}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Protected guard={visible}>
+          <Stack.Protected guard={canPlay}>
             <Stack.Screen name="game" options={{
               headerShown: false, orientation: 'landscape', gestureEnabled: false,
               navigationBarHidden: true, animation: 'fade',

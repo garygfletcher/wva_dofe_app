@@ -10,7 +10,7 @@ export type Game = {
   chapters: string[];
   chapter: number | null;
 };
-export type Catalogue = { visible: boolean; games: Game[] };
+export type Catalogue = { canPlay: boolean; betaOnly: boolean; games: Game[] };
 
 async function request(path: string, token?: string, method = 'GET') {
   const controller = new AbortController();
@@ -29,8 +29,8 @@ async function request(path: string, token?: string, method = 'GET') {
 
 export async function catalogue(token?: string): Promise<Catalogue> {
   const data = await request(token ? '' : '/catalogue', token);
-  if (data?.visible !== true || !Array.isArray(data.games)) return { visible: false, games: [] };
-  return data;
+  if (!Array.isArray(data?.games)) throw new Error('Games unavailable');
+  return { canPlay: !!token && data.visible === true, betaOnly: data.visible !== true, games: data.games };
 }
 
 export async function launchGame(token: string, slug: string): Promise<CourseLaunch> {

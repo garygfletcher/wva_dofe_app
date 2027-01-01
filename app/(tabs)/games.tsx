@@ -8,7 +8,7 @@ import { useGames } from '@/contexts/games-context';
 
 export default function GamesScreen() {
   const { session } = useAuth();
-  const { games, refresh, refreshing } = useGames();
+  const { games, canPlay, betaOnly, failed, refresh, refreshing } = useGames();
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   return <SafeAreaView edges={['top','left','right']} style={s.page}>
     <FlatList data={games} keyExtractor={item => item.slug} refreshing={refreshing} onRefresh={refresh}
@@ -17,21 +17,32 @@ export default function GamesScreen() {
         <Text style={s.title}>Games</Text>
         <Text style={s.intro}>Wartime games · Ages 12+</Text>
         <Text style={s.body}>These immersive games tell fictional stories inspired by real wartime events. Step aboard and imagine what it might have been like to serve at sea or on Britain’s rivers.</Text>
-        <Text style={s.hint}>Play in landscape. Your progress is saved at the start of each chapter.</Text>
+        <Text style={s.hint}>{failed ? 'Games couldn’t load. Pull down to try again.'
+          : refreshing && !games.length ? 'Checking access…'
+          : canPlay ? 'Play in landscape. Your progress is saved at the start of each chapter.'
+          : session ? 'You can browse all games. Only beta testers can play for now.'
+          : betaOnly ? 'Only beta testers can play for now. Sign in with your beta account to play.'
+          : 'Sign in to play and save your progress.'}</Text>
+        {!session && !failed && !games.length && !refreshing &&
+          <Pressable accessibilityRole="button" onPress={() => router.push('/login')} style={s.action}>
+            <Text style={s.button}>Sign in</Text>
+          </Pressable>}
       </View>}
       renderItem={({ item }) => {
-        const action = !session ? 'Sign in to play' : item.chapter ? 'Continue chapter ' + item.chapter : 'Play game';
-        return <Pressable accessibilityRole="button"
-          onPress={() => session ? router.push({ pathname: '/game', params: { slug: item.slug } }) : router.push('/login')}
+        const locked = !!session && !canPlay;
+        const action = !session ? (betaOnly ? 'Beta tester sign-in' : 'Sign in to play')
+          : locked ? 'Beta testers only' : item.chapter ? 'Continue chapter ' + item.chapter : 'Play game';
+        return <Pressable accessibilityRole="button" disabled={locked} accessibilityState={{ disabled: locked }}
+          onPress={() => canPlay ? router.push({ pathname: '/game', params: { slug: item.slug } }) : router.push('/login')}
           style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
           <Image source={{ uri: item.cover }} style={s.cover} />
           <View style={s.details}>
             <Text style={s.when}>{item.when}</Text>
             <Text style={s.name}>{item.name}</Text>
             <Text style={s.body}>{item.text}</Text>
-            {item.chapter && <Text style={s.chapter}>{item.chapters[item.chapter - 1]}</Text>}
+            {canPlay && item.chapter && <Text style={s.chapter}>{item.chapters[item.chapter - 1]}</Text>}
             <View style={s.action}>
-              <Ionicons name="play" color="#f6d190" size={17} />
+              <Ionicons name={canPlay ? 'play' : 'lock-closed'} color="#f6d190" size={17} />
               <Text style={s.button}>{action}</Text>
             </View>
           </View>

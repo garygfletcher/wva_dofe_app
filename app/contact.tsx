@@ -1,6 +1,6 @@
 
 import {useRef,useState} from 'react';
-import {Alert,Linking,KeyboardAvoidingView,Platform,ScrollView,Text,TextInput,View,StyleSheet,Pressable,ActivityIndicator} from 'react-native';
+import {Alert,Linking,Keyboard,Platform,ScrollView,Text,TextInput,View,StyleSheet,Pressable,ActivityIndicator} from 'react-native';
 import {Stack,router,useLocalSearchParams} from 'expo-router';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {usePreventRemove,useNavigation} from '@react-navigation/native';
@@ -22,6 +22,7 @@ export function ContactForm({tab=false}:{tab?:boolean}){
 
  const send=async()=>{
   if(pending.current)return;
+  if(Platform.OS==='ios')Keyboard.dismiss();
   if(!name.trim()||!email.trim()||!subject.trim()||!message.trim()){setError('Please complete all four fields.');return}
   if(!session){
     const text=message.trim()+'\n\n'+name.trim()+'\n'+email.trim();
@@ -35,12 +36,21 @@ export function ContactForm({tab=false}:{tab?:boolean}){
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),30000);
   try{const response=await fetch(`${API_BASE_URL}/contact`,{method:'POST',signal:controller.signal,headers:{Authorization:`Bearer ${session.token}`,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({...JSON.parse(body),request_id:id.current})});const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(response.status===401?'Your sign-in has expired. Sign in again before sending.':response.status===429?'Please wait a minute before trying again.':Object.values(data?.errors||{}).flat().join('\n')||data?.message||'Unable to send your message. Please try again.');setSent(true)}catch(e){setError(e instanceof Error&&e.name!=='AbortError'?e.message:'Could not confirm delivery. Your message is still here; retrying will not send it twice.')}finally{clearTimeout(timer);setBusy(false);pending.current=false}
  };
- return <SafeAreaView style={s.screen} edges={tab?['top']:['bottom']}>{!tab&&<Stack.Screen options={{title:'Contact us',headerBackTitle:'Back'}}/>}<KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined} keyboardVerticalOffset={90}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+ return <SafeAreaView style={s.screen} edges={tab?['top']:['bottom']}>{!tab&&<Stack.Screen options={{title:'Contact us',headerBackTitle:'Back'}}/>}
+ <ScrollView
+   style={{flex:1}}
+   automaticallyAdjustKeyboardInsets={Platform.OS==='ios'}
+   keyboardDismissMode={Platform.OS==='ios'?'interactive':'none'}
+   keyboardShouldPersistTaps="handled"
+   contentContainerStyle={s.content}
+ >
  {sent?<View style={s.success}><Ionicons name="checkmark-circle" size={54} color="#14532d"/><Text style={s.title}>Message received</Text><Text style={s.body}>Thank you, {name}. We’ll reply to {email}.</Text><Pressable accessibilityRole="button" style={s.button} onPress={()=>{if(tab){setMessage('');setSubject('');setSent(false);id.current=requestId();}else if(router.canGoBack())router.back();else router.replace('/(tabs)')}}><Text style={s.buttonText}>Done</Text></Pressable></View>:<>
  <Ionicons name="chatbubbles-outline" size={36} color="#102a43"/><Text style={s.title}>We’re here to help</Text><Text style={s.body}>Stuck on a lesson, have a membership question or want to share something? Send the WVA team a message.</Text>
- {[{label:'Your name',value:name,change:setName,max:255},{label:'Email address',value:email,change:setEmail,max:255},{label:'Subject',value:subject,change:setSubject,max:255},{label:'Message',value:message,change:setMessage,max:10000}].map(f=><View key={f.label} style={{gap:8}}><Text style={s.label}>{f.label}</Text><TextInput accessibilityLabel={f.label} value={f.value} onChangeText={f.change} editable={!busy} maxLength={f.max} multiline={f.label==='Message'} keyboardType={f.label==='Email address'?'email-address':'default'} autoCapitalize={f.label==='Email address'?'none':'sentences'} autoCorrect={f.label!=='Email address'} style={[s.input,f.label==='Message'&&{minHeight:170,textAlignVertical:'top'}]}/></View>)}
+ {[{label:'Your name',value:name,change:setName,max:255},{label:'Email address',value:email,change:setEmail,max:255},{label:'Subject',value:subject,change:setSubject,max:255},{label:'Message',value:message,change:setMessage,max:10000}].map(f=><View key={f.label} style={{gap:8}}><Text style={s.label}>{f.label}</Text><TextInput accessibilityLabel={f.label} value={f.value} onChangeText={f.change} editable={!busy} maxLength={f.max} multiline={f.label==='Message'}
+   scrollEnabled={Platform.OS!=='ios'||f.label!=='Message'}
+   keyboardType={f.label==='Email address'?'email-address':'default'} autoCapitalize={f.label==='Email address'?'none':'sentences'} autoCorrect={f.label!=='Email address'} style={[s.input,f.label==='Message'&&{minHeight:170,textAlignVertical:'top'}]}/></View>)}
  {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}<Text style={s.note}>{session?'Your message and contact details will be sent to the WVA team so we can respond.':'As a guest, you can review and send this message in your email app. Sign in to send directly from WVA.'}</Text><Pressable accessibilityRole="button" accessibilityState={{disabled:busy}} disabled={busy} style={[s.button,busy&&{opacity:0.65}]} onPress={()=>void send()}>{busy?<ActivityIndicator color="white"/>:<><Ionicons name="send-outline" size={20} color="white"/><Text style={s.buttonText}>{session?'Send message':'Open email draft'}</Text></>}</Pressable>
  </>}
- </ScrollView></KeyboardAvoidingView></SafeAreaView>
+ </ScrollView></SafeAreaView>
 }
 const s=StyleSheet.create({screen:{flex:1,backgroundColor:'#f3ead6'},content:{padding:24,gap:18,paddingBottom:48},title:{fontSize:29,fontWeight:'800',color:'#102a43'},body:{fontSize:17,lineHeight:25,color:'#475569'},label:{fontSize:16,fontWeight:'700',color:'#102a43'},input:{borderWidth:1.5,borderColor:'#a2a9ae',backgroundColor:'#fffdf7',padding:14,borderRadius:12,fontSize:17,color:'#102a43'},button:{backgroundColor:'#102a43',borderRadius:12,padding:18,flexDirection:'row',gap:10,alignItems:'center',justifyContent:'center'},buttonText:{fontSize:17,fontWeight:'700',color:'white'},note:{fontSize:14,lineHeight:21,color:'#526375'},error:{padding:14,backgroundColor:'#fce7ef',color:'#9d174d',borderRadius:10},success:{gap:22,paddingTop:30}});

@@ -3,21 +3,21 @@ import { AppState, Platform } from 'react-native';
 import { catalogue, type Catalogue } from '@/lib/games';
 import { useAuth } from './auth-context';
 
-const hidden: Catalogue = { visible: false, games: [] };
-const GamesContext = createContext({ ...hidden, refreshing: false, refresh: () => {} });
+const unavailable: Catalogue = { canPlay: false, betaOnly: true, games: [] };
+const GamesContext = createContext({ ...unavailable, failed: false, refreshing: false, refresh: () => {} });
 export const useGames = () => useContext(GamesContext);
 
 export function GamesProvider({ children }: { children: ReactNode }) {
   const { session, authLoading } = useAuth();
   const token = session?.token;
-  const [result, setResult] = useState<{ token?: string; data: Catalogue }>();
+  const [result, setResult] = useState<{ token?: string; data: Catalogue | null }>();
   const [refreshing, setRefreshing] = useState(false);
   const sequence = useRef(0);
   const refresh = useCallback(() => {
     if (authLoading || Platform.OS === 'web') return;
     const id = ++sequence.current;
     setRefreshing(true);
-    catalogue(token).catch(() => hidden).then(data => {
+    catalogue(token).catch(() => null).then(data => {
       if (id !== sequence.current) return;
       setResult({ token, data });
       setRefreshing(false);
@@ -33,6 +33,6 @@ export function GamesProvider({ children }: { children: ReactNode }) {
     return () => { invalidate(); listener.remove(); };
   }, [refresh, invalidate]);
 
-  const data = result && result.token === token ? result.data : hidden;
-  return <GamesContext.Provider value={{ ...data, refresh, refreshing }}>{children}</GamesContext.Provider>;
+  const data = result && result.token === token ? result.data : undefined;
+  return <GamesContext.Provider value={{ ...(data ?? unavailable), failed: data === null, refresh, refreshing }}>{children}</GamesContext.Provider>;
 }

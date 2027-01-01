@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Tabs } from 'expo-router';
 
-import { useGames } from '@/contexts/games-context';
+import { Platform } from 'react-native';
 import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
@@ -10,7 +10,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { emitTabRefresh } from '@/lib/tab-refresh';
 
 export default function TabLayout() {
-  const { visible } = useGames();
+  const mobile = Platform.OS !== 'web';
   const colorScheme = useColorScheme();
   return (
     <Tabs
@@ -39,7 +39,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="book.fill" color={color} />,
         }}
       />
-      <Tabs.Protected guard={visible}>
+      <Tabs.Protected guard={mobile}>
         <Tabs.Screen name="games" options={{
           title: 'Games',
           tabBarIcon: ({ color }) => <Ionicons size={27} name="compass-outline" color={color} />,
@@ -68,7 +68,7 @@ export default function TabLayout() {
           tabPress: () => emitTabRefresh('account'),
         }}
         options={{
-          title: visible ? 'Account' : 'My Account',
+          title: mobile ? 'Account' : 'My Account',
           tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.crop.circle.fill" color={color} />,
         }}
       />
