@@ -1,8 +1,8 @@
 WVA 1.0.14
 
-Use My Account, choose Sign in and enter the email and password in the App Review sign-in fields. Use email sign-in, without Apple or Google. No verification code is needed.
+Open Account and sign in with the email and password in the App Review sign-in fields. No verification code, Apple ID or Google account is needed.
 
-The review account has beta access to Games. The directors have kept the games switched off for the general public during testing. The Games tab appears after sign-in. On first launch it may still be labelled Explore until the app update loads. Home, Activities, News, Help and Account remain available.
+Everyone can browse the eight games in the Games tab. Play is currently limited to signed-in beta testers. The review account has access to all eight games. The directors can enable play for all eligible members.
 
 In Games, select a game and turn the phone to landscape. The games are hosted by WVA and run in the app. Each game saves the latest chapter, difficulty and boat to the signed-in account when a chapter starts. Close with the X and open the game again to resume from the start of that chapter.
 
